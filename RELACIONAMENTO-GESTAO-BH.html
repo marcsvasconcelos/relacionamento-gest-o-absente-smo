@@ -1,0 +1,2555 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate, max-age=0" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
+  <title>Gestão de Banco de Horas | Setor</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-page: #F8FAFC;
+      --bg-surface: #FFFFFF;
+      --bg-subtle: #F4F4F5;
+      --bg-hover: #F1F5F9;
+      --border-color: #E4E4E7;
+      --border-strong: #D4D4D8;
+      --text-primary: #09090B;
+      --text-secondary: #52525B;
+      --text-muted: #71717A;
+      --pos-text: #15803D;
+      --pos-bg: #F0FDF4;
+      --pos-border: #BBF7D0;
+      --pos-bar: #16A34A;
+      --dia-text: #1D4ED8;
+      --dia-bar: #2563EB;
+      --neg-text: #C2410C;
+      --neg-bg: #FFF7ED;
+      --neg-border: #FED7AA;
+      --neg-bar: #EA580C;
+      --axis-line: #71717A;
+    }
+
+    html.dark {
+      --bg-page: #09090B;
+      --bg-surface: #111113;
+      --bg-subtle: #18181B;
+      --bg-hover: #1F1F23;
+      --border-color: #27272A;
+      --border-strong: #3F3F46;
+      --text-primary: #FAFAFA;
+      --text-secondary: #A1A1AA;
+      --text-muted: #71717A;
+      --pos-text: #22C55E;
+      --pos-bg: rgba(34, 197, 94, 0.12);
+      --pos-border: rgba(34, 197, 94, 0.28);
+      --pos-bar: #22C55E;
+      --dia-text: #60A5FA;
+      --dia-bar: #3B82F6;
+      --neg-text: #F97316;
+      --neg-bg: rgba(249, 115, 22, 0.12);
+      --neg-border: rgba(249, 115, 22, 0.28);
+      --neg-bar: #F97316;
+      --axis-line: #71717A;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-page);
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .surface {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+    }
+
+    .subtle-box {
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+    }
+
+    .kpi-card {
+      text-align: left;
+      width: 100%;
+      transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.1s ease;
+    }
+
+    .kpi-card.is-interactive {
+      cursor: pointer;
+    }
+
+    .kpi-card.is-interactive:hover {
+      border-color: var(--border-strong);
+      background-color: var(--bg-hover);
+    }
+
+    .kpi-card.is-interactive:active {
+      transform: translateY(1px);
+    }
+
+    .kpi-card:not(.is-interactive) {
+      cursor: default;
+    }
+
+    .kpi-card .kpi-hint {
+      opacity: 0;
+      transition: opacity 0.15s ease;
+    }
+
+    .kpi-card.is-interactive:hover .kpi-hint {
+      opacity: 1;
+    }
+
+    .input-clean {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      color: var(--text-primary);
+      border-radius: 6px;
+      font-size: 13px;
+      height: 36px;
+      padding: 0 10px;
+      width: 100%;
+      outline: none;
+      transition: border-color 0.15s ease, opacity 0.15s ease, background-color 0.15s ease;
+    }
+
+    .input-clean:focus,
+    .input-clean.is-open {
+      border-color: var(--text-secondary);
+    }
+
+    .input-clean:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+      background-color: var(--bg-subtle);
+    }
+
+    .filter-trigger {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .filter-trigger:hover:not(:disabled) {
+      background-color: var(--bg-hover);
+      border-color: var(--border-strong);
+    }
+
+    .filter-dropdown {
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      right: 0;
+      min-width: 225px;
+      z-index: 45;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.14);
+      overflow: hidden;
+    }
+
+    .filter-search-input {
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+      color: var(--text-primary);
+      border-radius: 5px;
+      font-size: 12px;
+      height: 30px;
+      padding: 0 8px 0 26px;
+      width: 100%;
+      outline: none;
+    }
+
+    .filter-search-input:focus {
+      border-color: var(--text-secondary);
+      background-color: var(--bg-surface);
+    }
+
+    .filter-option {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+      text-align: left;
+      padding: 7px 10px;
+      font-size: 12px;
+      color: var(--text-primary);
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      transition: background-color 0.1s ease;
+    }
+
+    .filter-option:hover {
+      background-color: var(--bg-hover);
+    }
+
+    .filter-option.is-selected {
+      background-color: var(--bg-subtle);
+      font-weight: 600;
+    }
+
+    .filter-clear-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      width: 100%;
+      padding: 7px 10px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--neg-text);
+      background-color: var(--bg-subtle);
+      border: none;
+      border-top: 1px solid var(--border-color);
+      cursor: pointer;
+      transition: background-color 0.12s ease, opacity 0.12s ease;
+    }
+
+    .filter-clear-btn:hover:not(:disabled) {
+      background-color: var(--neg-bg);
+    }
+
+    .filter-clear-btn:disabled {
+      color: var(--text-muted);
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .btn-clean {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 34px;
+      padding: 0 12px;
+      font-size: 12px;
+      font-weight: 500;
+      border-radius: 6px;
+      border: 1px solid var(--border-color);
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+    }
+
+    .btn-clean:hover:not(:disabled) {
+      background-color: var(--bg-hover);
+      border-color: var(--border-strong);
+    }
+
+    .btn-clean:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .dropzone-clean {
+      border: 1px dashed var(--border-strong);
+      background-color: var(--bg-subtle);
+      border-radius: 6px;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .dropzone-clean:hover,
+    .dropzone-clean.drag-over {
+      border-color: var(--pos-bar);
+      background-color: var(--pos-bg);
+    }
+
+    .row-hover:hover {
+      background-color: var(--bg-hover);
+    }
+
+    .text-pos { color: var(--pos-text); }
+    .text-dia { color: var(--dia-text); }
+    .text-neg { color: var(--neg-text); }
+    .bg-pos-bar { background-color: var(--pos-bar); }
+    .bg-dia-bar { background-color: var(--dia-bar); }
+    .bg-neg-bar { background-color: var(--neg-bar); }
+
+    .badge-pos {
+      color: var(--pos-text);
+      background-color: var(--pos-bg);
+      border: 1px solid var(--pos-border);
+    }
+
+    .badge-neg {
+      color: var(--neg-text);
+      background-color: var(--neg-bg);
+      border: 1px solid var(--neg-border);
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--border-strong);
+      border-radius: 3px;
+    }
+
+    @media print {
+      body * {
+        visibility: hidden;
+      }
+      #secao-relatorio-analitico,
+      #secao-relatorio-analitico * {
+        visibility: visible;
+      }
+      #secao-relatorio-analitico {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        border: none !important;
+      }
+      #relatorio-table-wrapper {
+        max-height: none !important;
+        overflow: visible !important;
+      }
+      #acoes-relatorio {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Notificação discreta -->
+  <div id="toast" class="fixed bottom-4 right-4 z-50 hidden">
+    <div class="surface px-3.5 py-2.5 text-xs font-medium flex items-center gap-2" style="box-shadow: 0 4px 12px rgba(0,0,0,0.08);">
+      <span id="toast-dot" class="w-1.5 h-1.5 rounded-full bg-pos-bar"></span>
+      <span id="toast-msg">Atualizado.</span>
+    </div>
+  </div>
+
+  <!-- MODAL DE DETALHES DOS CARDS KPI -->
+  <div id="modal-kpi" role="dialog" aria-modal="true" aria-labelledby="modal-kpi-titulo" class="fixed inset-0 z-50 hidden items-center justify-center p-4" style="background-color: rgba(0, 0, 0, 0.55); backdrop-filter: blur(1px);">
+    <div class="surface w-full max-w-3xl max-h-[85vh] flex flex-col overflow-hidden" style="box-shadow: 0 18px 40px rgba(0,0,0,0.22);">
+      <div class="px-5 py-3.5 flex items-start justify-between gap-4" style="border-bottom: 1px solid var(--border-color);">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span id="modal-kpi-badge" class="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded subtle-box" style="color: var(--text-secondary);">DETALHAMENTO</span>
+            <span id="modal-kpi-escopo" class="text-[11px] truncate" style="color: var(--text-muted);"></span>
+          </div>
+          <h3 id="modal-kpi-titulo" class="text-base font-bold mt-1 tracking-tight">Detalhes do Indicador</h3>
+          <p id="modal-kpi-subtitulo" class="text-xs mt-0.5" style="color: var(--text-muted);"></p>
+        </div>
+        <button id="btn-fechar-modal-top" type="button" class="btn-clean px-2.5 shrink-0" aria-label="Fechar janela" title="Fechar (ESC)">
+          ✕
+        </button>
+      </div>
+
+      <div id="modal-kpi-corpo" class="p-5 overflow-y-auto space-y-4 flex-1">
+        <!-- Preenchido dinamicamente -->
+      </div>
+
+      <div class="px-5 py-3 flex flex-wrap items-center justify-between gap-2" style="border-top: 1px solid var(--border-color); background-color: var(--bg-subtle);">
+        <div id="modal-kpi-acoes" class="flex items-center gap-2">
+          <!-- Botão de ação rápida opcional -->
+        </div>
+        <button id="btn-fechar-modal-bottom" type="button" class="btn-clean ml-auto">
+          Fechar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 1. CABEÇALHO HORIZONTAL -->
+  <header style="background-color: var(--bg-surface); border-bottom: 1px solid var(--border-color);" class="sticky top-0 z-30">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div>
+          <div class="flex items-center gap-2.5">
+            <h1 class="text-base sm:text-lg font-semibold tracking-tight">DASHBOARD EXECUTIVO | Gestão de Banco de Horas</h1>
+          </div>
+          <p class="text-xs mt-0.5" style="color: var(--text-muted);">
+            Controle consolidado por gestor, posto e saldo de compensação
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <div id="excel-dropzone" class="dropzone-clean relative flex items-center gap-2 px-3 h-[34px] cursor-pointer">
+          <input
+            id="input-excel"
+            type="file"
+            accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv"
+            autocomplete="off"
+            class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
+            title="Selecionar ou arrastar planilha Excel (.xlsx, .xls, .csv)"
+          />
+          <svg class="w-4 h-4 shrink-0 text-pos" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+          <span id="excel-status" class="text-xs font-medium truncate max-w-[230px]" style="color: var(--text-primary);">
+            Anexar Arquivo Excel (.xlsx)
+          </span>
+        </div>
+
+        <button id="btn-remover-excel" type="button" class="btn-clean hidden text-neg" title="Remover planilha atual e limpar painel">
+          Remover Excel
+        </button>
+
+        <div class="h-5 w-px mx-0.5 hidden sm:block" style="background-color: var(--border-color);"></div>
+
+        <button id="btn-tema" type="button" class="btn-clean" aria-label="Alternar tema claro ou escuro" title="Alternar Modo Claro / Escuro">
+          <svg id="icon-lua" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+          </svg>
+          <svg id="icon-sol" class="w-3.5 h-3.5 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+          </svg>
+          <span id="label-tema">Modo Escuro</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-[1600px] mx-auto px-4 sm:px-6 py-5 space-y-5">
+
+    <!-- AVISO DE BLOQUEIO ATÉ INCLUSÃO DE EXCEL -->
+    <section id="banner-aguardando-arquivo" class="surface p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3" style="border-left: 3px solid var(--pos-bar);">
+      <div class="flex items-start sm:items-center gap-3">
+        <div class="w-8 h-8 rounded-md flex items-center justify-center shrink-0" style="background-color: var(--pos-bg); border: 1px solid var(--pos-border);">
+          <svg class="w-4 h-4 text-pos" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+        </div>
+        <div>
+          <h2 class="text-xs sm:text-sm font-semibold">Nenhum arquivo Excel carregado nesta sessão</h2>
+          <p class="text-xs mt-0.5" style="color: var(--text-muted);">
+            Para visualizar os indicadores, gráficos e relatório, anexe a planilha <strong>.xlsx</strong>, <strong>.xls</strong> ou <strong>.csv</strong> no campo <strong>Anexar Arquivo Excel (.xlsx)</strong> no canto superior direito. Nenhum dado é armazenado em cache.
+          </p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btn-atalho-anexar" type="button" class="btn-clean">
+          Selecionar Excel
+        </button>
+      </div>
+    </section>
+
+    <!-- 2. BARRA DE FILTROS HORIZONTAL (PESQUISA + LIMPAR SEGMENTAÇÃO EM CADA FILTRO) -->
+    <section aria-label="Filtros" class="surface p-3.5">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
+        <!-- Filtro 1: Gestor -->
+        <div class="lg:col-span-2 relative" data-filter-container="gestor">
+          <label id="label-filtro-gestor" class="block text-[11px] font-semibold uppercase tracking-wider mb-1" style="color: var(--text-secondary);">Gestor</label>
+          <button type="button" id="trigger-gestor" aria-labelledby="label-filtro-gestor" aria-haspopup="listbox" aria-expanded="false" class="input-clean filter-trigger" disabled>
+            <span class="truncate" data-filter-label="gestor">Todos</span>
+            <span class="text-[11px] shrink-0" style="color: var(--text-muted);">▾</span>
+          </button>
+          <div id="dropdown-gestor" class="filter-dropdown hidden" role="listbox">
+            <div class="p-2" style="border-bottom: 1px solid var(--border-color);">
+              <div class="relative">
+                <svg class="w-3.5 h-3.5 absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" style="color: var(--text-muted);" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z" />
+                </svg>
+                <input type="text" data-filter-search="gestor" placeholder="Pesquisar gestor..." class="filter-search-input" autocomplete="off" />
+              </div>
+            </div>
+            <div data-filter-options="gestor" class="max-h-56 overflow-y-auto py-1"></div>
+            <button type="button" data-clear-filter="gestor" class="filter-clear-btn" disabled>
+              <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+              <span>Limpar segmentação</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Filtro 2: Posto de Serviço -->
+        <div class="lg:col-span-3 relative" data-filter-container="posto">
+          <label id="label-filtro-posto" class="block text-[11px] font-semibold uppercase tracking-wider mb-1" style="color: var(--text-secondary);">Posto de Serviço</label>
+          <button type="button" id="trigger-posto" aria-labelledby="label-filtro-posto" aria-haspopup="listbox" aria-expanded="false" class="input-clean filter-trigger" disabled>
+            <span class="truncate" data-filter-label="posto">Todos</span>
+            <span class="text-[11px] shrink-0" style="color: var(--text-muted);">▾</span>
+          </button>
+          <div id="dropdown-posto" class="filter-dropdown hidden" role="listbox">
+            <div class="p-2" style="border-bottom: 1px solid var(--border-color);">
+              <div class="relative">
+                <svg class="w-3.5 h-3.5 absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" style="color: var(--text-muted);" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z" />
+                </svg>
+                <input type="text" data-filter-search="posto" placeholder="Pesquisar posto..." class="filter-search-input" autocomplete="off" />
+              </div>
+            </div>
+            <div data-filter-options="posto" class="max-h-56 overflow-y-auto py-1"></div>
+            <button type="button" data-clear-filter="posto" class="filter-clear-btn" disabled>
+              <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+              <span>Limpar segmentação</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Filtro 3: Colaborador -->
+        <div class="lg:col-span-3 relative" data-filter-container="colaborador">
+          <label id="label-filtro-colaborador" class="block text-[11px] font-semibold uppercase tracking-wider mb-1" style="color: var(--text-secondary);">Colaborador</label>
+          <button type="button" id="trigger-colaborador" aria-labelledby="label-filtro-colaborador" aria-haspopup="listbox" aria-expanded="false" class="input-clean filter-trigger" disabled>
+            <span class="truncate" data-filter-label="colaborador">Todos</span>
+            <span class="text-[11px] shrink-0" style="color: var(--text-muted);">▾</span>
+          </button>
+          <div id="dropdown-colaborador" class="filter-dropdown hidden" role="listbox">
+            <div class="p-2" style="border-bottom: 1px solid var(--border-color);">
+              <div class="relative">
+                <svg class="w-3.5 h-3.5 absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" style="color: var(--text-muted);" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z" />
+                </svg>
+                <input type="text" data-filter-search="colaborador" placeholder="Pesquisar por nome..." class="filter-search-input" autocomplete="off" />
+              </div>
+            </div>
+            <div data-filter-options="colaborador" class="max-h-56 overflow-y-auto py-1"></div>
+            <button type="button" data-clear-filter="colaborador" class="filter-clear-btn" disabled>
+              <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+              <span>Limpar segmentação</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Filtro 4: Cód. Colaborador -->
+        <div class="lg:col-span-2 relative" data-filter-container="codigo">
+          <label id="label-filtro-codigo" class="block text-[11px] font-semibold uppercase tracking-wider mb-1" style="color: var(--text-secondary);">Cód. Colaborador</label>
+          <button type="button" id="trigger-codigo" aria-labelledby="label-filtro-codigo" aria-haspopup="listbox" aria-expanded="false" class="input-clean filter-trigger" disabled>
+            <span class="truncate" data-filter-label="codigo">Todos</span>
+            <span class="text-[11px] shrink-0" style="color: var(--text-muted);">▾</span>
+          </button>
+          <div id="dropdown-codigo" class="filter-dropdown hidden" role="listbox">
+            <div class="p-2" style="border-bottom: 1px solid var(--border-color);">
+              <div class="relative">
+                <svg class="w-3.5 h-3.5 absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" style="color: var(--text-muted);" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z" />
+                </svg>
+                <input type="text" data-filter-search="codigo" placeholder="Pesquisar código..." class="filter-search-input" autocomplete="off" />
+              </div>
+            </div>
+            <div data-filter-options="codigo" class="max-h-56 overflow-y-auto py-1"></div>
+            <button type="button" data-clear-filter="codigo" class="filter-clear-btn" disabled>
+              <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+              <span>Limpar segmentação</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Ações Filtro Global -->
+        <div class="lg:col-span-2 flex items-center justify-between lg:justify-end gap-2">
+          <span id="status-filtro" class="text-[11px] truncate" style="color: var(--text-muted);"></span>
+          <button id="btn-limpar-filtros" type="button" class="btn-clean h-[36px]" disabled>
+            Limpar filtros
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. LINHA DE 5 CARDS KPI HORIZONTAIS (TODOS CLICÁVEIS) -->
+    <section aria-label="Indicadores" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+      <!-- KPI 1: Colaboradores -->
+      <button type="button" data-kpi="colaboradores" class="surface kpi-card p-4 flex flex-col justify-between min-h-[104px]" title="Clique para ver a lista de colaboradores da seleção">
+        <div class="flex items-center justify-between gap-2 w-full">
+          <span class="text-[11px] font-semibold uppercase tracking-wider" style="color: var(--text-secondary);">Colaboradores</span>
+          <span class="kpi-hint text-[10px] font-medium" style="color: var(--text-muted);">Detalhes ↗</span>
+        </div>
+        <div class="mt-2 flex items-baseline justify-between w-full">
+          <span id="kpi-total-colab" class="text-2xl font-bold tracking-tight">0</span>
+          <span class="text-xs" style="color: var(--text-muted);">ativos</span>
+        </div>
+      </button>
+
+      <!-- KPI 2: Maior Posto -->
+      <button type="button" data-kpi="maior-posto" class="surface kpi-card p-4 flex flex-col justify-between min-h-[104px]" title="Clique para ver o ranking de postos e equipe">
+        <div class="flex items-center justify-between gap-2 w-full">
+          <span class="text-[11px] font-semibold uppercase tracking-wider" style="color: var(--text-secondary);">Maior Posto</span>
+          <span class="kpi-hint text-[10px] font-medium" style="color: var(--text-muted);">Detalhes ↗</span>
+        </div>
+        <div class="mt-1.5 w-full min-w-0">
+          <div id="kpi-maior-posto" class="text-base font-bold leading-snug line-clamp-2 break-words">-</div>
+          <div id="kpi-maior-posto-qtd" class="text-xs mt-1" style="color: var(--text-muted);">0 colaboradores</div>
+        </div>
+      </button>
+
+      <!-- KPI 3: Maior Banco | Positivo -->
+      <button type="button" data-kpi="maior-positivo" class="surface kpi-card p-4 flex flex-col justify-between min-h-[104px]" style="border-left: 3px solid var(--pos-bar);" title="Clique para ver detalhes dos saldos positivos">
+        <div class="flex items-center justify-between gap-2 w-full">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-pos">Maior Banco | Positivo</span>
+          <span class="kpi-hint text-[10px] font-medium text-pos">Detalhes ↗</span>
+        </div>
+        <div class="mt-2 w-full min-w-0">
+          <div id="kpi-maior-pos-valor" class="text-xl font-bold text-pos">+00 h 00 min</div>
+          <div id="kpi-maior-pos-nome" class="text-xs mt-0.5 truncate" style="color: var(--text-secondary);">-</div>
+        </div>
+      </button>
+
+      <!-- KPI 4: Maior Banco | Negativo -->
+      <button type="button" data-kpi="maior-negativo" class="surface kpi-card p-4 flex flex-col justify-between min-h-[104px]" style="border-left: 3px solid var(--neg-bar);" title="Clique para ver detalhes dos saldos negativos">
+        <div class="flex items-center justify-between gap-2 w-full">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-neg">Maior Banco | Negativo</span>
+          <span class="kpi-hint text-[10px] font-medium text-neg">Detalhes ↗</span>
+        </div>
+        <div class="mt-2 w-full min-w-0">
+          <div id="kpi-maior-neg-valor" class="text-xl font-bold text-neg">−00 h 00 min</div>
+          <div id="kpi-maior-neg-nome" class="text-xs mt-0.5 truncate" style="color: var(--text-secondary);">-</div>
+        </div>
+      </button>
+
+      <!-- KPI 5: Em Dia -->
+      <button type="button" data-kpi="em-dia" class="surface kpi-card p-4 flex flex-col justify-between min-h-[104px]" title="Clique para ver os colaboradores em dia (-00:30 a +00:30)">
+        <div class="flex items-center justify-between gap-2 w-full">
+          <span class="text-[11px] font-semibold uppercase tracking-wider" style="color: var(--text-secondary);">Em Dia</span>
+          <span class="kpi-hint text-[10px] font-medium" style="color: var(--text-muted);">Detalhes ↗</span>
+        </div>
+        <div class="mt-2 flex items-baseline justify-between gap-2 w-full">
+          <span id="kpi-em-dia" class="text-2xl font-bold tracking-tight">0</span>
+          <span class="text-[11px] text-right" style="color: var(--text-muted);">-00:30 a +00:30</span>
+        </div>
+      </button>
+    </section>
+
+    <!-- 4. GRÁFICOS HORIZONTAIS (ROSCA 35% + RANKING 65%) -->
+    <section aria-label="Gráficos Analíticos" class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <!-- Esquerda: Gráfico de Rosca -->
+      <div class="lg:col-span-4 surface p-4 sm:p-5 flex flex-col justify-between">
+        <div>
+          <h2 class="text-sm font-semibold">Distribuição de Saldo</h2>
+          <p class="text-xs mt-0.5" style="color: var(--text-muted);">Horas positivas, em dia e negativas</p>
+        </div>
+
+        <div class="my-3 flex items-center justify-center">
+          <div class="relative w-44 h-44 flex items-center justify-center">
+            <canvas id="chart-rosca"></canvas>
+            <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center px-3 leading-tight">
+              <span id="rosca-centro-total" class="text-2xl font-bold tracking-tight">0</span>
+              <span id="rosca-centro-label" class="text-xs font-medium mt-0.5" style="color: var(--text-secondary);">Pessoas</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Legendas: Categorias e % -->
+        <div class="space-y-1.5 pt-3" style="border-top: 1px solid var(--border-color);">
+          <div class="flex items-center justify-between text-xs px-2.5 py-1.5 subtle-box">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-pos-bar shrink-0"></span>
+              <span class="font-medium">Horas Positivas</span>
+            </div>
+            <div class="font-semibold">
+              <span id="leg-pos-qtd" class="text-pos">0</span>
+              <span id="leg-pos-pct" class="ml-1" style="color: var(--text-secondary);">(0,0%)</span>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between text-xs px-2.5 py-1.5 subtle-box">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-2.5 h-2.5 rounded-full bg-dia-bar shrink-0"></span>
+              <span class="font-medium truncate">Em Dia <span class="text-[11px] font-normal" style="color: var(--text-muted);">(-00:30 a +00:30)</span></span>
+            </div>
+            <div class="font-semibold shrink-0 ml-2">
+              <span id="leg-dia-qtd" class="text-dia">0</span>
+              <span id="leg-dia-pct" class="ml-1" style="color: var(--text-secondary);">(0,0%)</span>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between text-xs px-2.5 py-1.5 subtle-box">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-neg-bar shrink-0"></span>
+              <span class="font-medium">Horas Negativas</span>
+            </div>
+            <div class="font-semibold">
+              <span id="leg-neg-qtd" class="text-neg">0</span>
+              <span id="leg-neg-pct" class="ml-1" style="color: var(--text-secondary);">(0,0%)</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Direita: Ranking Top 10 -->
+      <div class="lg:col-span-8 surface p-4 sm:p-5 flex flex-col">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3" style="border-bottom: 1px solid var(--border-color);">
+          <div>
+            <h2 class="text-sm font-semibold">Ranking Top 10</h2>
+            <p class="text-xs mt-0.5" style="color: var(--text-muted);">Maiores saldos acumulados por categoria</p>
+          </div>
+
+          <!-- Seletores formato bolinha -->
+          <div role="radiogroup" aria-label="Categoria do Ranking" class="inline-flex items-center gap-4 px-3 py-1.5 subtle-box self-start sm:self-auto">
+            <label class="inline-flex items-center gap-1.5 cursor-pointer text-xs font-medium select-none">
+              <input type="radio" name="ranking-cat" value="positivo" checked class="w-3.5 h-3.5 cursor-pointer" style="accent-color: var(--pos-bar);" />
+              <span class="text-pos">Hora Positiva</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer text-xs font-medium select-none">
+              <input type="radio" name="ranking-cat" value="negativo" class="w-3.5 h-3.5 cursor-pointer" style="accent-color: var(--neg-bar);" />
+              <span class="text-neg">Hora Negativa</span>
+            </label>
+          </div>
+        </div>
+
+        <div id="ranking-lista" class="mt-3.5 space-y-2.5 flex-1 flex flex-col justify-center">
+          <!-- Renderizado via JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. GRÁFICO DE BANCO DE HORAS | GESTOR (EXPANSÍVEL HORIZONTAL) -->
+    <section aria-label="Banco de Horas por Gestor" class="surface p-4 sm:p-5">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3" style="border-bottom: 1px solid var(--border-color);">
+        <div>
+          <h2 class="text-sm font-semibold">Banco de Horas | Gestor</h2>
+          <p class="text-xs mt-0.5" style="color: var(--text-muted);">Selecione um gestor para visualizar a equipe, saldo divergente e previsão de compensação</p>
+        </div>
+        <div class="flex items-center gap-4 text-xs">
+          <span class="inline-flex items-center gap-1.5" style="color: var(--text-secondary);">
+            <span class="w-2 h-2 rounded-full bg-pos-bar"></span> Positivo
+          </span>
+          <span class="inline-flex items-center gap-1.5" style="color: var(--text-secondary);">
+            <span class="w-2 h-2 rounded-full bg-neg-bar"></span> Negativo
+          </span>
+        </div>
+      </div>
+
+      <div id="gestores-lista" class="mt-3.5 space-y-2.5">
+        <!-- Renderizado via JS -->
+      </div>
+    </section>
+
+    <!-- 6. RELATÓRIO ANALÍTICO (LARGURA OTIMIZADA SEM SCROLL HORIZONTAL + CENTRALIZADO + EXPORTAR CSV E PDF) -->
+    <section id="secao-relatorio-analitico" aria-label="Relatório Analítico" class="surface overflow-hidden">
+      <div class="px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2" style="border-bottom: 1px solid var(--border-color);">
+        <div>
+          <div class="flex items-center gap-2.5">
+            <h2 class="text-sm font-semibold">Relatório Analítico</h2>
+            <span id="tabela-qtd" class="text-[11px] font-medium px-2 py-0.5 subtle-box" style="color: var(--text-secondary);">0 colaboradores</span>
+          </div>
+          <p id="tabela-subtitulo" class="text-xs mt-0.5" style="color: var(--text-muted);">Consolidado correspondente aos filtros selecionados.</p>
+        </div>
+
+        <div id="acoes-relatorio" class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <button id="btn-exportar-csv" type="button" class="btn-clean" disabled>
+            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            <span>Exportar CSV</span>
+          </button>
+
+          <button id="btn-exportar-pdf" type="button" class="btn-clean" disabled>
+            <svg class="w-3.5 h-3.5 shrink-0 text-neg" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+            </svg>
+            <span id="label-exportar-pdf">Exportar PDF</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="relatorio-table-wrapper" class="overflow-y-auto overflow-x-hidden max-h-[540px]">
+        <table id="tabela-relatorio" class="w-full table-fixed text-center border-collapse">
+          <colgroup>
+            <col style="width: 11%;" />
+            <col style="width: 26%;" />
+            <col style="width: 16%;" />
+            <col style="width: 19%;" />
+            <col style="width: 13%;" />
+            <col style="width: 15%;" />
+          </colgroup>
+          <thead class="sticky top-0 z-10">
+            <tr class="text-[11px] font-semibold uppercase tracking-wider select-none" style="background-color: var(--bg-subtle); border-bottom: 1px solid var(--border-color); color: var(--text-secondary);">
+              <th data-col="codigo" class="py-2.5 px-2 text-center align-middle cursor-pointer leading-tight">CÓD. COLAB. ↕</th>
+              <th data-col="nome" class="py-2.5 px-2 text-center align-middle cursor-pointer leading-tight">COLABORADOR ↕</th>
+              <th data-col="gestor" class="py-2.5 px-2 text-center align-middle cursor-pointer leading-tight">GESTOR ↕</th>
+              <th data-col="posto" class="py-2.5 px-2 text-center align-middle cursor-pointer leading-tight">POSTO DE SERVIÇO ↕</th>
+              <th data-col="saldoMinutos" class="py-2.5 px-2 text-center align-middle cursor-pointer leading-tight">SALDO BANCO DE HORAS ↕</th>
+              <th data-col="saldoMinutos" class="py-2.5 px-2 text-center align-middle cursor-pointer leading-tight">COMPENSAÇÃO ↕</th>
+            </tr>
+          </thead>
+          <tbody id="tabela-tbody" class="text-xs">
+            <!-- Renderizado via JS -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. ESTADO VOLÁTIL (ZERO CACHE / ZERO DADOS INICIAIS)
+    // =========================================================================
+    const JORNADA_DIARIA_MIN = 510; // 08h30min por dia útil
+    let registros = [];
+    let roscaChart = null;
+    let isDarkTheme = false;
+
+    const state = {
+      gestor: '',
+      posto: '',
+      colaborador: '',
+      codigo: '',
+      rankingCat: 'positivo',
+      expandidos: {},
+      sortCol: 'nome',
+      sortAsc: true
+    };
+
+    const filterOptionsMap = {
+      gestor: [],
+      posto: [],
+      colaborador: [],
+      codigo: []
+    };
+
+    // =========================================================================
+    // 2. UTILITÁRIOS DE FORMATAÇÃO, ESCALA DE BARRAS E TEMA
+    // =========================================================================
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function normalizarTexto(str) {
+      return String(str || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toUpperCase()
+        .trim();
+    }
+
+    function calcularLarguraBarra(absMinutos, maxMinutos) {
+      if (!absMinutos || absMinutos <= 0 || !maxMinutos || maxMinutos <= 0) return 0;
+      const ratio = Math.min(absMinutos / maxMinutos, 1);
+      return Number((2 + 98 * Math.pow(ratio, 0.82)).toFixed(2));
+    }
+
+    function resumirNomePosto(nome) {
+      let texto = String(nome || '').trim().replace(/\s+/g, ' ');
+      if (!texto) return '';
+
+      const substituicoes = [
+        [/\bUNIDADE DE PRONTO ATENDIMENTO\b/gi, 'UPA'],
+        [/\bUNIDADE BASICA DE SAUDE\b/gi, 'UBS'],
+        [/\bUNIDADE BÁSICA DE SAÚDE\b/gi, 'UBS'],
+        [/\bPRONTO ATENDIMENTO\b/gi, 'P.A.'],
+        [/\bCENTRO ADMINISTRATIVO\b/gi, 'CENTRO ADMIN.'],
+        [/\bCENTRO DE ATENDIMENTO\b/gi, 'CENTRO ATEND.'],
+        [/\bPOSTO DE SERVICO\b/gi, 'POSTO'],
+        [/\bPOSTO DE SERVIÇO\b/gi, 'POSTO'],
+        [/\bATENDIMENTO\b/gi, 'ATEND.'],
+        [/\bADMINISTRATIVO\b/gi, 'ADMIN.'],
+        [/\bADMINISTRATIVA\b/gi, 'ADMIN.'],
+        [/\bOPERACIONAL\b/gi, 'OPER.'],
+        [/\bMONITORAMENTO\b/gi, 'MONIT.'],
+        [/\bDEPARTAMENTO\b/gi, 'DEPTO.'],
+        [/\bCOORDENACAO\b/gi, 'COORD.'],
+        [/\bCOORDENAÇÃO\b/gi, 'COORD.'],
+        [/\bGERENCIA\b/gi, 'GER.'],
+        [/\bGERÊNCIA\b/gi, 'GER.'],
+        [/\bHOSPITAL\b/gi, 'HOSP.'],
+        [/\bCLINICA\b/gi, 'CLÍN.'],
+        [/\bCLÍNICA\b/gi, 'CLÍN.'],
+        [/\bLABORATORIO\b/gi, 'LAB.'],
+        [/\bLABORATÓRIO\b/gi, 'LAB.'],
+        [/\bCOMPLEXO\b/gi, 'COMPL.'],
+        [/\bREGIONAL\b/gi, 'REG.'],
+        [/\bMUNICIPAL\b/gi, 'MUN.'],
+        [/\bESTADUAL\b/gi, 'EST.'],
+        [/\bUNIDADE\b/gi, 'UNID.']
+      ];
+
+      substituicoes.forEach(([regex, sigla]) => {
+        texto = texto.replace(regex, sigla);
+      });
+
+      if (texto.length > 26) {
+        texto = texto.replace(/\b(DE|DO|DA|DOS|DAS|E)\b/gi, ' ').replace(/\s+/g, ' ').trim();
+      }
+
+      if (texto.length > 28) {
+        texto = texto.slice(0, 27).trimEnd() + '…';
+      }
+
+      return texto;
+    }
+
+    function formatarHoras(minutos, comSinal = true) {
+      const sinal = minutos < 0 ? '−' : (minutos > 0 && comSinal ? '+' : '');
+      const abs = Math.abs(Math.round(minutos));
+      const h = Math.floor(abs / 60);
+      const m = abs % 60;
+      const hStr = h < 10 && !comSinal ? String(h) : (h < 10 ? `0${h}` : String(h));
+      const mStr = String(m).padStart(2, '0');
+      return `${sinal}${hStr} h ${mStr} min`;
+    }
+
+    function formatarCompensacao(minutos) {
+      if (minutos === null || minutos === undefined || Number.isNaN(minutos)) return '';
+      if (minutos === 0) return '0 Dias';
+      const prefixo = minutos < 0 ? '-' : '';
+      const abs = Math.abs(Math.round(minutos));
+      const dias = Math.floor(abs / JORNADA_DIARIA_MIN);
+      const resto = abs % JORNADA_DIARIA_MIN;
+      const horas = Math.floor(resto / 60);
+      const mins = resto % 60;
+
+      const partes = [];
+      if (dias > 0) partes.push(`${dias} ${dias === 1 ? 'Dia' : 'Dias'}`);
+      if (horas > 0) partes.push(`${horas} ${horas === 1 ? 'hora' : 'horas'}`);
+      if (mins > 0) partes.push(`${String(mins).padStart(2, '0')}min`);
+
+      if (!partes.length) return '0 Dias';
+      if (partes.length === 1) return `${prefixo}${partes[0]}`;
+      if (partes.length === 2) return `${prefixo}${partes[0]} e ${partes[1]}`;
+      return `${prefixo}${partes[0]}, ${partes[1]} e ${partes[2]}`;
+    }
+
+    function formatarPct(valor) {
+      return `${valor.toFixed(1).replace('.', ',')}%`;
+    }
+
+    function mostrarToast(msg, tipo = 'ok') {
+      const el = document.getElementById('toast');
+      const dot = document.getElementById('toast-dot');
+      document.getElementById('toast-msg').textContent = msg;
+      dot.className = `w-1.5 h-1.5 rounded-full ${tipo === 'erro' ? 'bg-neg-bar' : 'bg-pos-bar'}`;
+      el.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => el.classList.add('hidden'), 3600);
+    }
+
+    function aplicarTema(isDark) {
+      isDarkTheme = !!isDark;
+      const html = document.documentElement;
+      const iconLua = document.getElementById('icon-lua');
+      const iconSol = document.getElementById('icon-sol');
+      const labelTema = document.getElementById('label-tema');
+
+      if (isDarkTheme) {
+        html.classList.add('dark');
+        iconLua.classList.add('hidden');
+        iconSol.classList.remove('hidden');
+        labelTema.textContent = 'Modo Claro';
+      } else {
+        html.classList.remove('dark');
+        iconLua.classList.remove('hidden');
+        iconSol.classList.add('hidden');
+        labelTema.textContent = 'Modo Escuro';
+      }
+
+      if (roscaChart) {
+        const dadosAtuais = roscaChart.data.datasets[0].data || [];
+        const somaAtual = dadosAtuais.reduce((acc, v) => acc + (v || 0), 0);
+        const temDados = registros.length > 0 && dadosAtuais.length === 3 && somaAtual > 0;
+        roscaChart.data.datasets[0].backgroundColor = temDados
+          ? (isDarkTheme ? ['#22C55E', '#3B82F6', '#F97316'] : ['#16A34A', '#2563EB', '#EA580C'])
+          : (isDarkTheme ? ['#27272A'] : ['#E4E4E7']);
+        roscaChart.data.datasets[0].borderColor = isDarkTheme ? '#111113' : '#FFFFFF';
+        roscaChart.update();
+      }
+    }
+
+    function resetarSessaoCompleta() {
+      registros = [];
+      state.gestor = '';
+      state.posto = '';
+      state.colaborador = '';
+      state.codigo = '';
+      state.expandidos = {};
+
+      fecharTodosDropdowns();
+      fecharModalKpi();
+
+      const inputExcel = document.getElementById('input-excel');
+      if (inputExcel) inputExcel.value = '';
+
+      document.getElementById('excel-status').textContent = 'Anexar Arquivo Excel (.xlsx)';
+      document.getElementById('btn-remover-excel').classList.add('hidden');
+      document.getElementById('banner-aguardando-arquivo').classList.remove('hidden');
+      document.getElementById('tabela-subtitulo').textContent = 'Consolidado correspondente aos filtros selecionados.';
+
+      popularFiltros();
+      renderizarTudo();
+    }
+
+    // =========================================================================
+    // 3. PARSER DE EXCEL (.XLSX, .XLS, .CSV) VIA SHEETJS
+    // =========================================================================
+    function parseSaldoExcel(celula) {
+      if (!celula) return null;
+
+      if (celula.t === 'n' && typeof celula.v === 'number' && !Number.isNaN(celula.v)) {
+        return Math.round(celula.v * 1440);
+      }
+
+      const bruto = String(celula.w ?? celula.v ?? '').trim();
+      if (!bruto) return null;
+
+      const neg = bruto.startsWith('-') || bruto.includes('−') || (bruto.startsWith('(') && bruto.endsWith(')'));
+      const limpo = bruto.replace(/[+−\-()]/g, '').trim();
+
+      const m1 = limpo.match(/^(\d{1,4})\s*:\s*(\d{1,2})(?:\s*:\s*\d{1,2})?$/);
+      if (m1) {
+        const total = parseInt(m1[1], 10) * 60 + parseInt(m1[2], 10);
+        return neg ? -total : total;
+      }
+
+      const m2 = limpo.match(/^(\d{1,4})\s*h(?:oras?)?\s*(?:(\d{1,2})\s*m(?:in(?:utos?)?)?)?$/i);
+      if (m2) {
+        const total = parseInt(m2[1], 10) * 60 + (m2[2] ? parseInt(m2[2], 10) : 0);
+        return neg ? -total : total;
+      }
+
+      return null;
+    }
+
+    async function importarExcel(file) {
+      if (!file) return;
+
+      const extensaoValida = /\.(xlsx|xls|csv)$/i.test(file.name);
+      if (!extensaoValida) {
+        mostrarToast('Formato inválido. Anexe apenas arquivos .xlsx, .xls ou .csv.', 'erro');
+        return;
+      }
+
+      if (!window.XLSX) {
+        mostrarToast('Biblioteca de leitura Excel indisponível.', 'erro');
+        return;
+      }
+
+      document.getElementById('excel-status').textContent = 'Lendo planilha...';
+
+      try {
+        const arrayBuffer = await file.arrayBuffer();
+        const workbook = XLSX.read(new Uint8Array(arrayBuffer), { type: 'array', cellDates: false });
+
+        const abaPreferida = workbook.SheetNames.find(n => normalizarTexto(n) === 'RESULTADO APOIO') || workbook.SheetNames[0];
+        const ws = workbook.Sheets[abaPreferida];
+
+        if (!ws || !ws['!ref']) {
+          resetarSessaoCompleta();
+          mostrarToast('A planilha selecionada está vazia.', 'erro');
+          return;
+        }
+
+        const range = XLSX.utils.decode_range(ws['!ref']);
+        const matrizCelulas = [];
+
+        for (let R = range.s.r; R <= range.e.r; R++) {
+          const linha = [];
+          for (let C = range.s.c; C <= range.e.c; C++) {
+            const addr = XLSX.utils.encode_cell({ r: R, c: C });
+            linha.push(ws[addr] || null);
+          }
+          matrizCelulas.push(linha);
+        }
+
+        const extraidos = interpretarMatrizExcel(matrizCelulas);
+
+        if (!extraidos.length) {
+          resetarSessaoCompleta();
+          mostrarToast('Nenhum registro válido encontrado na planilha.', 'erro');
+          return;
+        }
+
+        registros = extraidos;
+        state.gestor = '';
+        state.posto = '';
+        state.colaborador = '';
+        state.codigo = '';
+        const primeiroGestor = registros[0]?.gestor;
+        state.expandidos = primeiroGestor ? { [primeiroGestor]: true } : {};
+
+        popularFiltros();
+        document.getElementById('excel-status').textContent = `${file.name} (${registros.length})`;
+        document.getElementById('btn-remover-excel').classList.remove('hidden');
+        document.getElementById('banner-aguardando-arquivo').classList.add('hidden');
+        document.getElementById('tabela-subtitulo').textContent = `Consolidado da aba ${abaPreferida} correspondente aos filtros selecionados.`;
+
+        renderizarTudo();
+        mostrarToast(`Planilha carregada: ${registros.length} registros importados.`);
+      } catch (err) {
+        console.error('Erro ao ler Excel:', err);
+        resetarSessaoCompleta();
+        mostrarToast('Erro ao processar o arquivo Excel.', 'erro');
+      }
+    }
+
+    function interpretarMatrizExcel(matriz) {
+      let headerIdx = -1;
+      let colMap = {};
+
+      const limiteBusca = Math.min(matriz.length, 15);
+      for (let r = 0; r < limiteBusca; r++) {
+        const tempMap = {};
+        let pontos = 0;
+
+        matriz[r].forEach((cel, c) => {
+          if (!cel) return;
+          const txt = normalizarTexto(cel.w ?? cel.v ?? '');
+          if (!txt) return;
+
+          if (tempMap.gestor === undefined && (txt === 'APOIO' || txt.includes('GESTOR') || txt.includes('SUPERVISOR') || txt.includes('LIDER'))) {
+            tempMap.gestor = c; pontos += 2;
+          } else if (tempMap.codigo === undefined && (txt.includes('COD') || txt.includes('MATRICULA') || txt.includes('CHAPA') || txt === 'ID')) {
+            tempMap.codigo = c; pontos++;
+          } else if (tempMap.nome === undefined && (txt.includes('COLABORADOR') || txt.includes('NOME') || txt.includes('FUNCIONARIO'))) {
+            tempMap.nome = c; pontos += 2;
+          } else if (tempMap.posto === undefined && (txt.includes('POSTO') || txt.includes('UNIDADE') || txt.includes('LOCAL') || txt.includes('SETOR'))) {
+            tempMap.posto = c; pontos++;
+          } else if (tempMap.compensacao === undefined && txt.includes('COMPENS')) {
+            tempMap.compensacao = c; pontos++;
+          } else if (tempMap.saldo === undefined && (txt.includes('SALDO') || txt.includes('BANCO'))) {
+            tempMap.saldo = c; pontos += 2;
+          }
+        });
+
+        if (tempMap.nome !== undefined && pontos >= 3) {
+          headerIdx = r;
+          colMap = tempMap;
+          break;
+        }
+      }
+
+      if (headerIdx === -1) {
+        headerIdx = 0;
+        colMap = {
+          codigo: 0,
+          nome: 1,
+          gestor: 2,
+          posto: 3,
+          saldo: 4,
+          compensacao: 5
+        };
+      }
+
+      const resultado = [];
+      const getTexto = (linha, idx) => {
+        if (idx === undefined || !linha[idx]) return '';
+        return String(linha[idx].w ?? linha[idx].v ?? '').trim();
+      };
+
+      for (let r = headerIdx + 1; r < matriz.length; r++) {
+        const linha = matriz[r];
+        if (!linha || !linha.some(c => c !== null)) continue;
+
+        const nomeBruto = getTexto(linha, colMap.nome);
+        const nomeNorm = normalizarTexto(nomeBruto);
+
+        if (!nomeBruto || nomeNorm === 'TOTAL' || nomeNorm.startsWith('TOTAL ') || nomeNorm.includes('SUBTOTAL')) {
+          continue;
+        }
+
+        const saldoCel = colMap.saldo !== undefined ? linha[colMap.saldo] : null;
+        const saldoMinutos = parseSaldoExcel(saldoCel);
+        const compTextoPlanilha = getTexto(linha, colMap.compensacao);
+
+        const gestorBruto = getTexto(linha, colMap.gestor);
+        const codigoBruto = getTexto(linha, colMap.codigo);
+        const postoBruto = getTexto(linha, colMap.posto);
+
+        resultado.push({
+          gestor: (gestorBruto || 'SETOR GERAL').toUpperCase(),
+          codigo: codigoBruto || '',
+          nome: nomeBruto.toUpperCase(),
+          posto: postoBruto || '',
+          saldoMinutos,
+          compensacaoTexto: compTextoPlanilha || (saldoMinutos !== null ? formatarCompensacao(saldoMinutos) : '')
+        });
+      }
+
+      return resultado;
+    }
+
+    // =========================================================================
+    // 4. FILTROS COM PESQUISA E BOTÃO LIMPAR SEGMENTAÇÃO EM CADA DROPDOWN
+    // =========================================================================
+    function fecharTodosDropdowns(excetoCampo = null) {
+      ['gestor', 'posto', 'colaborador', 'codigo'].forEach(campo => {
+        if (campo === excetoCampo) return;
+        const dd = document.getElementById(`dropdown-${campo}`);
+        const tr = document.getElementById(`trigger-${campo}`);
+        if (dd) dd.classList.add('hidden');
+        if (tr) {
+          tr.classList.remove('is-open');
+          tr.setAttribute('aria-expanded', 'false');
+        }
+      });
+    }
+
+    function atualizarRotulosFiltros() {
+      ['gestor', 'posto', 'colaborador', 'codigo'].forEach(campo => {
+        const labelEl = document.querySelector(`[data-filter-label="${campo}"]`);
+        const clearBtn = document.querySelector(`[data-clear-filter="${campo}"]`);
+        const val = state[campo];
+
+        if (labelEl) {
+          if (!val) {
+            labelEl.textContent = 'Todos';
+            labelEl.style.fontWeight = '400';
+          } else {
+            const encontrado = filterOptionsMap[campo].find(o => o.value === val);
+            labelEl.textContent = encontrado ? encontrado.label : val;
+            labelEl.style.fontWeight = '600';
+          }
+        }
+
+        if (clearBtn) {
+          clearBtn.disabled = registros.length === 0 || !val;
+        }
+      });
+    }
+
+    function renderizarOpcoesFiltro(campo, termoBusca = '') {
+      const container = document.querySelector(`[data-filter-options="${campo}"]`);
+      if (!container) return;
+
+      const termoNorm = normalizarTexto(termoBusca);
+      const opcoes = filterOptionsMap[campo] || [];
+      const filtradas = termoNorm
+        ? opcoes.filter(o => normalizarTexto(o.label).includes(termoNorm) || normalizarTexto(o.value).includes(termoNorm))
+        : opcoes;
+
+      const atual = state[campo];
+      let html = '';
+
+      if (!termoNorm) {
+        html += `
+          <button type="button" class="filter-option ${atual === '' ? 'is-selected' : ''}" data-opt-value="">
+            <span class="truncate">Todos</span>
+            ${atual === '' ? '<span class="text-pos text-[11px]">✓</span>' : ''}
+          </button>
+        `;
+      }
+
+      if (!filtradas.length) {
+        html += `<div class="px-3 py-3 text-center text-[11px]" style="color: var(--text-muted);">Nenhum resultado encontrado</div>`;
+      } else {
+        html += filtradas.map(opt => {
+          const sel = atual === opt.value;
+          return `
+            <button type="button" class="filter-option ${sel ? 'is-selected' : ''}" data-opt-value="${escapeHtml(opt.value)}" title="${escapeHtml(opt.label)}">
+              <span class="truncate">${escapeHtml(opt.label)}</span>
+              ${sel ? '<span class="text-pos text-[11px] shrink-0">✓</span>' : ''}
+            </button>
+          `;
+        }).join('');
+      }
+
+      container.innerHTML = html;
+
+      container.querySelectorAll('[data-opt-value]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const novoValor = btn.getAttribute('data-opt-value');
+          state[campo] = novoValor;
+          if (campo === 'gestor' && novoValor) {
+            state.expandidos[novoValor] = true;
+          }
+          atualizarRotulosFiltros();
+          fecharTodosDropdowns();
+          renderizarTudo();
+        });
+      });
+    }
+
+    function popularFiltros() {
+      const habilitado = registros.length > 0;
+      const btnLimpar = document.getElementById('btn-limpar-filtros');
+      const btnCsv = document.getElementById('btn-exportar-csv');
+      const btnPdf = document.getElementById('btn-exportar-pdf');
+
+      ['gestor', 'posto', 'colaborador', 'codigo'].forEach(campo => {
+        const trigger = document.getElementById(`trigger-${campo}`);
+        const searchInput = document.querySelector(`[data-filter-search="${campo}"]`);
+        if (trigger) trigger.disabled = !habilitado;
+        if (searchInput) searchInput.value = '';
+      });
+
+      btnLimpar.disabled = !habilitado;
+      btnCsv.disabled = !habilitado;
+      btnPdf.disabled = !habilitado;
+
+      document.querySelectorAll('.kpi-card').forEach(card => {
+        card.classList.toggle('is-interactive', habilitado);
+      });
+
+      if (!habilitado) {
+        filterOptionsMap.gestor = [];
+        filterOptionsMap.posto = [];
+        filterOptionsMap.colaborador = [];
+        filterOptionsMap.codigo = [];
+        atualizarRotulosFiltros();
+        return;
+      }
+
+      const gestores = [...new Set(registros.map(r => r.gestor).filter(Boolean))].sort();
+      const postos = [...new Set(registros.map(r => r.posto).filter(Boolean))].sort();
+      const nomesUnicos = [...new Set(registros.map(r => r.nome).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+
+      const mapaCodigos = new Map();
+      registros.forEach(r => {
+        if (r.codigo && !mapaCodigos.has(r.codigo)) {
+          mapaCodigos.set(r.codigo, r.nome);
+        }
+      });
+      const codigosOrdenados = Array.from(mapaCodigos.entries()).sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }));
+
+      filterOptionsMap.gestor = gestores.map(g => ({ value: g, label: g }));
+      filterOptionsMap.posto = postos.map(p => ({ value: p, label: p }));
+      filterOptionsMap.colaborador = nomesUnicos.map(n => ({ value: n, label: n }));
+      filterOptionsMap.codigo = codigosOrdenados.map(([cod, nome]) => ({
+        value: cod,
+        label: nome ? `${cod} — ${nome}` : cod
+      }));
+
+      ['gestor', 'posto', 'colaborador', 'codigo'].forEach(campo => {
+        renderizarOpcoesFiltro(campo, '');
+      });
+      atualizarRotulosFiltros();
+    }
+
+    function filtrarRegistros() {
+      if (!registros.length) return [];
+
+      return registros.filter(r => {
+        if (state.gestor && r.gestor !== state.gestor) return false;
+        if (state.posto && r.posto !== state.posto) return false;
+        if (state.colaborador && r.nome !== state.colaborador) return false;
+        if (state.codigo && r.codigo !== state.codigo) return false;
+        return true;
+      });
+    }
+
+    function consolidarColaboradores(linhasFiltradas) {
+      const mapa = new Map();
+
+      linhasFiltradas.forEach(r => {
+        const chave = `${r.gestor}||${r.nome}`;
+        const atual = mapa.get(chave);
+
+        if (!atual) {
+          mapa.set(chave, { ...r });
+        } else if (atual.saldoMinutos === null && r.saldoMinutos !== null) {
+          mapa.set(chave, { ...r });
+        }
+      });
+
+      return Array.from(mapa.values());
+    }
+
+    function renderizarTudo() {
+      const linhas = filtrarRegistros();
+      const colabsConsolidados = consolidarColaboradores(linhas);
+
+      const ativos = [state.gestor, state.posto, state.colaborador, state.codigo].filter(Boolean).length;
+      document.getElementById('status-filtro').textContent = (registros.length > 0 && ativos > 0)
+        ? `${colabsConsolidados.length} filtrados`
+        : '';
+
+      renderizarKPIs(colabsConsolidados);
+      renderizarRosca(colabsConsolidados);
+      renderizarRanking(colabsConsolidados);
+      renderizarGestores(colabsConsolidados);
+      renderizarTabela(colabsConsolidados);
+    }
+
+    function renderizarKPIs(dados) {
+      document.getElementById('kpi-total-colab').textContent = dados.length;
+
+      const postoEl = document.getElementById('kpi-maior-posto');
+      const postoQtdEl = document.getElementById('kpi-maior-posto-qtd');
+      const cardPosto = postoEl.closest('.kpi-card');
+      const comPosto = dados.filter(d => d.posto);
+
+      if (!comPosto.length) {
+        postoEl.textContent = '-';
+        postoEl.className = 'text-base font-bold leading-snug line-clamp-2 break-words';
+        postoQtdEl.textContent = dados.length > 0 ? 'Posto não informado' : '0 colaboradores';
+        if (cardPosto) cardPosto.title = 'Clique para ver detalhes de posto';
+      } else {
+        const mapaPostos = {};
+        comPosto.forEach(d => { mapaPostos[d.posto] = (mapaPostos[d.posto] || 0) + 1; });
+        const [nomePosto, qtdPosto] = Object.entries(mapaPostos).sort((a, b) => b[1] - a[1])[0];
+        const nomeOtimizado = resumirNomePosto(nomePosto);
+        const pctPosto = dados.length > 0 ? ((qtdPosto / dados.length) * 100).toFixed(0) : 0;
+
+        let classeTamanho = 'text-base font-bold leading-tight line-clamp-2 break-words';
+        if (nomeOtimizado.length > 32) {
+          classeTamanho = 'text-xs font-bold leading-snug line-clamp-2 break-words';
+        } else if (nomeOtimizado.length > 18) {
+          classeTamanho = 'text-sm font-bold leading-snug line-clamp-2 break-words';
+        }
+
+        postoEl.className = classeTamanho;
+        postoEl.textContent = nomeOtimizado;
+        postoQtdEl.textContent = `${qtdPosto} ${qtdPosto === 1 ? 'colaborador' : 'colaboradores'} (${pctPosto}%)`;
+        if (cardPosto) cardPosto.title = `${nomePosto} — ${qtdPosto} colaboradores. Clique para detalhes.`;
+      }
+
+      const comSaldo = dados.filter(d => d.saldoMinutos !== null && !Number.isNaN(d.saldoMinutos));
+
+      const positivos = comSaldo.filter(d => d.saldoMinutos > 0).sort((a, b) => b.saldoMinutos - a.saldoMinutos);
+      if (positivos.length) {
+        document.getElementById('kpi-maior-pos-valor').textContent = formatarHoras(positivos[0].saldoMinutos, true);
+        document.getElementById('kpi-maior-pos-nome').textContent = `${positivos[0].nome}${positivos[0].gestor ? ` • ${positivos[0].gestor}` : ''}`;
+      } else {
+        document.getElementById('kpi-maior-pos-valor').textContent = '+00 h 00 min';
+        document.getElementById('kpi-maior-pos-nome').textContent = '-';
+      }
+
+      const negativos = comSaldo.filter(d => d.saldoMinutos < 0).sort((a, b) => a.saldoMinutos - b.saldoMinutos);
+      if (negativos.length) {
+        document.getElementById('kpi-maior-neg-valor').textContent = formatarHoras(negativos[0].saldoMinutos, true);
+        document.getElementById('kpi-maior-neg-nome').textContent = `${negativos[0].nome}${negativos[0].gestor ? ` • ${negativos[0].gestor}` : ''}`;
+      } else {
+        document.getElementById('kpi-maior-neg-valor').textContent = '−00 h 00 min';
+        document.getElementById('kpi-maior-neg-nome').textContent = '-';
+      }
+
+      const emDia = comSaldo.filter(d => d.saldoMinutos >= -30 && d.saldoMinutos <= 30).length;
+      document.getElementById('kpi-em-dia').textContent = emDia;
+    }
+
+    // =========================================================================
+    // 5. MODAL INTERATIVO AO CLICAR NOS CARDS KPI
+    // =========================================================================
+    function descreverFiltrosAtivos() {
+      const partes = [];
+      if (state.gestor) partes.push(`Gestor: ${state.gestor}`);
+      if (state.posto) partes.push(`Posto: ${state.posto}`);
+      if (state.colaborador) partes.push(`Colaborador: ${state.colaborador}`);
+      if (state.codigo) partes.push(`Cód.: ${state.codigo}`);
+      return partes.length ? partes.join(' • ') : 'Todos os registros da planilha';
+    }
+
+    function abrirModalKpi(tipo) {
+      if (!registros.length) {
+        mostrarToast('Anexe uma planilha Excel para consultar os detalhes dos indicadores.', 'erro');
+        return;
+      }
+
+      const linhas = filtrarRegistros();
+      const dados = consolidarColaboradores(linhas);
+      const comSaldo = dados.filter(d => d.saldoMinutos !== null && !Number.isNaN(d.saldoMinutos));
+
+      const modal = document.getElementById('modal-kpi');
+      const badgeEl = document.getElementById('modal-kpi-badge');
+      const escopoEl = document.getElementById('modal-kpi-escopo');
+      const tituloEl = document.getElementById('modal-kpi-titulo');
+      const subtituloEl = document.getElementById('modal-kpi-subtitulo');
+      const corpoEl = document.getElementById('modal-kpi-corpo');
+      const acoesEl = document.getElementById('modal-kpi-acoes');
+
+      escopoEl.textContent = descreverFiltrosAtivos();
+      acoesEl.innerHTML = '';
+
+      if (tipo === 'colaboradores') {
+        badgeEl.textContent = 'QUADRO DA SELEÇÃO';
+        tituloEl.textContent = `Colaboradores Ativos (${dados.length})`;
+        subtituloEl.textContent = 'Relação consolidada dos colaboradores incluídos nos filtros atuais.';
+
+        const qtdPos = comSaldo.filter(d => d.saldoMinutos > 0).length;
+        const qtdNeg = comSaldo.filter(d => d.saldoMinutos < 0).length;
+        const saldoLiquido = comSaldo.reduce((acc, d) => acc + d.saldoMinutos, 0);
+        const corLiq = saldoLiquido > 0 ? 'text-pos' : (saldoLiquido < 0 ? 'text-neg' : '');
+
+        const ordenados = [...dados].sort((a, b) => a.nome.localeCompare(b.nome));
+
+        corpoEl.innerHTML = `
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div class="subtle-box p-3">
+              <div class="text-[10px] font-semibold uppercase" style="color: var(--text-muted);">Total Ativos</div>
+              <div class="text-lg font-bold mt-0.5">${dados.length}</div>
+            </div>
+            <div class="subtle-box p-3">
+              <div class="text-[10px] font-semibold uppercase text-pos">Saldo Positivo</div>
+              <div class="text-lg font-bold text-pos mt-0.5">${qtdPos}</div>
+            </div>
+            <div class="subtle-box p-3">
+              <div class="text-[10px] font-semibold uppercase text-neg">Saldo Negativo</div>
+              <div class="text-lg font-bold text-neg mt-0.5">${qtdNeg}</div>
+            </div>
+            <div class="subtle-box p-3">
+              <div class="text-[10px] font-semibold uppercase" style="color: var(--text-muted);">Saldo Líquido</div>
+              <div class="text-sm font-bold mt-1 ${corLiq}">${formatarHoras(saldoLiquido, true)}</div>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto surface">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="text-[10px] font-semibold uppercase tracking-wider" style="background-color: var(--bg-subtle); border-bottom: 1px solid var(--border-color); color: var(--text-secondary);">
+                  <th class="py-2 px-3">#</th>
+                  <th class="py-2 px-3">Colaborador</th>
+                  <th class="py-2 px-3">Gestor</th>
+                  ${dados.some(d => d.posto) ? '<th class="py-2 px-3">Posto</th>' : ''}
+                  <th class="py-2 px-3 text-right">Saldo BH</th>
+                  <th class="py-2 px-3 text-right">Compensação</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${ordenados.length ? ordenados.map((c, i) => {
+                  const temS = c.saldoMinutos !== null && !Number.isNaN(c.saldoMinutos);
+                  const cor = temS ? (c.saldoMinutos > 0 ? 'text-pos font-semibold' : (c.saldoMinutos < 0 ? 'text-neg font-semibold' : '')) : '';
+                  return `
+                    <tr class="row-hover" style="border-bottom: 1px solid var(--border-color);">
+                      <td class="py-2 px-3" style="color: var(--text-muted);">${i + 1}</td>
+                      <td class="py-2 px-3 font-medium">${escapeHtml(c.nome)}</td>
+                      <td class="py-2 px-3" style="color: var(--text-secondary);">${escapeHtml(c.gestor)}</td>
+                      ${dados.some(d => d.posto) ? `<td class="py-2 px-3" style="color: var(--text-secondary);">${escapeHtml(resumirNomePosto(c.posto) || '-')}</td>` : ''}
+                      <td class="py-2 px-3 text-right ${cor}">${temS ? formatarHoras(c.saldoMinutos, true) : '-'}</td>
+                      <td class="py-2 px-3 text-right ${cor}">${temS ? formatarCompensacao(c.saldoMinutos) : '-'}</td>
+                    </tr>
+                  `;
+                }).join('') : `<tr><td colspan="6" class="py-6 text-center" style="color: var(--text-muted);">Nenhum colaborador encontrado.</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+        `;
+      } else if (tipo === 'maior-posto') {
+        badgeEl.textContent = 'DISTRIBUIÇÃO POR POSTO';
+        const comPosto = dados.filter(d => d.posto);
+
+        if (!comPosto.length) {
+          tituloEl.textContent = 'Postos de Serviço';
+          subtituloEl.textContent = 'Informação de unidade/posto não localizada na seleção.';
+          corpoEl.innerHTML = `
+            <div class="subtle-box p-6 text-center text-xs" style="color: var(--text-muted);">
+              A planilha carregada não possui uma coluna identificada como <strong>Posto de Serviço / Unidade / Local</strong>.
+            </div>
+          `;
+        } else {
+          const mapaPostos = {};
+          comPosto.forEach(d => {
+            if (!mapaPostos[d.posto]) mapaPostos[d.posto] = [];
+            mapaPostos[d.posto].push(d);
+          });
+          const rankingPostos = Object.entries(mapaPostos).sort((a, b) => b[1].length - a[1].length);
+          const [postoLider, equipeLider] = rankingPostos[0];
+          const pctLider = ((equipeLider.length / dados.length) * 100).toFixed(1).replace('.', ',');
+          const saldoPosto = equipeLider.reduce((acc, c) => acc + (c.saldoMinutos || 0), 0);
+
+          tituloEl.textContent = postoLider;
+          subtituloEl.textContent = `Maior concentração da seleção: ${equipeLider.length} colaboradores (${pctLider}% do total).`;
+
+          if (state.posto !== postoLider) {
+            const btnFiltrarPosto = document.createElement('button');
+            btnFiltrarPosto.type = 'button';
+            btnFiltrarPosto.className = 'btn-clean';
+            btnFiltrarPosto.textContent = 'Filtrar painel por este posto';
+            btnFiltrarPosto.addEventListener('click', () => {
+              state.posto = postoLider;
+              atualizarRotulosFiltros();
+              fecharModalKpi();
+              renderizarTudo();
+              mostrarToast(`Filtro aplicado: ${postoLider}`);
+            });
+            acoesEl.appendChild(btnFiltrarPosto);
+          }
+
+          corpoEl.innerHTML = `
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div class="subtle-box p-3">
+                <div class="text-[10px] font-semibold uppercase" style="color: var(--text-muted);">Efetivo no Posto Líder</div>
+                <div class="text-lg font-bold mt-0.5">${equipeLider.length} <span class="text-xs font-normal" style="color: var(--text-muted);">(${pctLider}%)</span></div>
+              </div>
+              <div class="subtle-box p-3">
+                <div class="text-[10px] font-semibold uppercase" style="color: var(--text-muted);">Total de Postos Ativos</div>
+                <div class="text-lg font-bold mt-0.5">${rankingPostos.length}</div>
+              </div>
+              <div class="subtle-box p-3">
+                <div class="text-[10px] font-semibold uppercase" style="color: var(--text-muted);">Saldo Líquido do Posto</div>
+                <div class="text-sm font-bold mt-1 ${saldoPosto >= 0 ? 'text-pos' : 'text-neg'}">${formatarHoras(saldoPosto, true)}</div>
+              </div>
+            </div>
+
+            <div>
+              <h4 class="text-xs font-semibold uppercase tracking-wider mb-2" style="color: var(--text-secondary);">Comparativo de Postos na Seleção</h4>
+              <div class="overflow-x-auto surface">
+                <table class="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr class="text-[10px] font-semibold uppercase tracking-wider" style="background-color: var(--bg-subtle); border-bottom: 1px solid var(--border-color); color: var(--text-secondary);">
+                      <th class="py-2 px-3">#</th>
+                      <th class="py-2 px-3">Posto de Serviço</th>
+                      <th class="py-2 px-3 text-right">Colaboradores</th>
+                      <th class="py-2 px-3 text-right">Participação</th>
+                      <th class="py-2 px-3 text-right">Saldo Consolidado</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${rankingPostos.map(([nomeP, listaP], idx) => {
+                      const pct = ((listaP.length / dados.length) * 100).toFixed(1).replace('.', ',');
+                      const sP = listaP.reduce((acc, c) => acc + (c.saldoMinutos || 0), 0);
+                      return `
+                        <tr class="row-hover" style="border-bottom: 1px solid var(--border-color);">
+                          <td class="py-2 px-3" style="color: var(--text-muted);">${idx + 1}</td>
+                          <td class="py-2 px-3 font-semibold" title="${escapeHtml(nomeP)}">${escapeHtml(resumirNomePosto(nomeP))}</td>
+                          <td class="py-2 px-3 text-right font-semibold">${listaP.length}</td>
+                          <td class="py-2 px-3 text-right" style="color: var(--text-secondary);">${pct}%</td>
+                          <td class="py-2 px-3 text-right font-semibold ${sP >= 0 ? 'text-pos' : 'text-neg'}">${formatarHoras(sP, true)}</td>
+                        </tr>
+                      `;
+                    }).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div>
+              <h4 class="text-xs font-semibold uppercase tracking-wider mb-2" style="color: var(--text-secondary);">Equipe de ${escapeHtml(postoLider)}</h4>
+              <div class="overflow-x-auto surface">
+                <table class="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr class="text-[10px] font-semibold uppercase tracking-wider" style="background-color: var(--bg-subtle); border-bottom: 1px solid var(--border-color); color: var(--text-secondary);">
+                      <th class="py-2 px-3">Colaborador</th>
+                      <th class="py-2 px-3">Gestor</th>
+                      <th class="py-2 px-3 text-right">Saldo BH</th>
+                      <th class="py-2 px-3 text-right">Compensação</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${[...equipeLider].sort((a, b) => (b.saldoMinutos || 0) - (a.saldoMinutos || 0)).map(c => {
+                      const cor = (c.saldoMinutos || 0) > 0 ? 'text-pos font-semibold' : ((c.saldoMinutos || 0) < 0 ? 'text-neg font-semibold' : '');
+                      return `
+                        <tr class="row-hover" style="border-bottom: 1px solid var(--border-color);">
+                          <td class="py-2 px-3 font-medium">${escapeHtml(c.nome)}</td>
+                          <td class="py-2 px-3" style="color: var(--text-secondary);">${escapeHtml(c.gestor)}</td>
+                          <td class="py-2 px-3 text-right ${cor}">${c.saldoMinutos !== null ? formatarHoras(c.saldoMinutos, true) : '-'}</td>
+                          <td class="py-2 px-3 text-right ${cor}">${c.saldoMinutos !== null ? formatarCompensacao(c.saldoMinutos) : '-'}</td>
+                        </tr>
+                      `;
+                    }).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          `;
+        }
+      } else if (tipo === 'maior-positivo') {
+        badgeEl.textContent = 'BANCO POSITIVO';
+        const positivos = comSaldo.filter(d => d.saldoMinutos > 0).sort((a, b) => b.saldoMinutos - a.saldoMinutos);
+        const totalMinPos = positivos.reduce((acc, d) => acc + d.saldoMinutos, 0);
+
+        if (!positivos.length) {
+          tituloEl.textContent = 'Nenhum Saldo Positivo na Seleção';
+          subtituloEl.textContent = 'Não há colaboradores com banco de horas credor nos filtros atuais.';
+          corpoEl.innerHTML = `<div class="subtle-box p-6 text-center text-xs" style="color: var(--text-muted);">Nenhum colaborador possui saldo positivo na seleção atual.</div>`;
+        } else {
+          const lider = positivos[0];
+          tituloEl.textContent = `${lider.nome} (${formatarHoras(lider.saldoMinutos, true)})`;
+          subtituloEl.textContent = `Gestor: ${lider.gestor}${lider.posto ? ` • Posto: ${lider.posto}` : ''} • Equivalente a ${formatarCompensacao(lider.saldoMinutos)}.`;
+
+          if (state.colaborador !== lider.nome) {
+            const btnFiltrarColab = document.createElement('button');
+            btnFiltrarColab.type = 'button';
+            btnFiltrarColab.className = 'btn-clean';
+            btnFiltrarColab.textContent = 'Filtrar painel por este colaborador';
+            btnFiltrarColab.addEventListener('click', () => {
+              state.colaborador = lider.nome;
+              atualizarRotulosFiltros();
+              fecharModalKpi();
+              renderizarTudo();
+              mostrarToast(`Filtro aplicado: ${lider.nome}`);
+            });
+            acoesEl.appendChild(btnFiltrarColab);
+          }
+
+          corpoEl.innerHTML = `
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div class="subtle-box p-3" style="border-left: 3px solid var(--pos-bar);">
+                <div class="text-[10px] font-semibold uppercase text-pos">Maior Saldo Positivo</div>
+                <div class="text-base font-bold text-pos mt-0.5">${formatarHoras(lider.saldoMinutos, true)}</div>
+                <div class="text-[11px] mt-0.5" style="color: var(--text-secondary);">${formatarCompensacao(lider.saldoMinutos)}</div>
+              </div>
+              <div class="subtle-box p-3">
+                <div class="text-[10px] font-semibold uppercase" style="color: var(--text-muted);">Colaboradores Positivos</div>
+                <div class="text-lg font-bold mt-0.5">${positivos.length}</div>
+              </div>
+              <div class="subtle-box p-3">
+                <div class="text-[10px] font-semibold uppercase" style="color: var(--text-muted);">Soma Total Positiva</div>
+                <div class="text-base font-bold text-pos mt-0.5">${formatarHoras(totalMinPos, false)}</div>
+              </div>
+            </div>
+
+            <div class="overflow-x-auto surface">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="text-[10px] font-semibold uppercase tracking-wider" style="background-color: var(--bg-subtle); border-bottom: 1px solid var(--border-color); color: var(--text-secondary);">
+                    <th class="py-2 px-3">#</th>
+                    <th class="py-2 px-3">Colaborador</th>
+                    <th class="py-2 px-3">Gestor</th>
+                    <th class="py-2 px-3 text-right">Saldo BH</th>
+                    <th class="py-2 px-3 text-right">Compensação</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${positivos.map((c, idx) => `
+                    <tr class="row-hover" style="border-bottom: 1px solid var(--border-color);">
+                      <td class="py-2 px-3 font-semibold" style="color: var(--text-muted);">${idx + 1}</td>
+                      <td class="py-2 px-3 font-semibold">${escapeHtml(c.nome)}</td>
+                      <td class="py-2 px-3" style="color: var(--text-secondary);">${escapeHtml(c.gestor)}</td>
+                      <td class="py-2 px-3 text-right font-semibold text-pos">${formatarHoras(c.saldoMinutos, true)}</td>
+                      <td class="py-2 px-3 text-right"><span class="inline-block px-2 py-0.5 rounded badge-pos font-semibold">${formatarCompensacao(c.saldoMinutos)}</span></td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          `;
+        }
+      } else if (tipo === 'maior-negativo') {
+        badgeEl.textContent = 'BANCO NEGATIVO';
+        const negativos = comSaldo.filter(d => d.saldoMinutos < 0).sort((a, b) => a.saldoMinutos - b.saldoMinutos);
+        const totalMinNeg = negativos.reduce((acc, d) => acc + d.saldoMinutos, 0);
+
+        if (!negativos.length) {
+          tituloEl.textContent = 'Nenhum Saldo Negativo na Seleção';
+          subtituloEl.textContent = 'Não há colaboradores com banco de horas devedor nos filtros atuais.';
+          corpoEl.innerHTML = `<div class="subtle-box p-6 text-center text-xs" style="color: var(--text-muted);">Nenhum colaborador possui saldo negativo na seleção atual.</div>`;
+        } else {
+          const lider = negativos[0];
+          tituloEl.textContent = `${lider.nome} (${formatarHoras(lider.saldoMinutos, true)})`;
+          subtituloEl.textContent = `Gestor: ${lider.gestor}${lider.posto ? ` • Posto: ${lider.posto}` : ''} • Equivalente a ${formatarCompensacao(lider.saldoMinutos)}.`;
+
+          if (state.colaborador !== lider.nome) {
+            const btnFiltrarColab = document.createElement('button');
+            btnFiltrarColab.type = 'button';
+            btnFiltrarColab.className = 'btn-clean';
+            btnFiltrarColab.textContent = 'Filtrar painel por este colaborador';
+            btnFiltrarColab.addEventListener('click', () => {
+              state.colaborador = lider.nome;
+              atualizarRotulosFiltros();
+              fecharModalKpi();
+              renderizarTudo();
+              mostrarToast(`Filtro aplicado: ${lider.nome}`);
+            });
+            acoesEl.appendChild(btnFiltrarColab);
+          }
+
+          corpoEl.innerHTML = `
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div class="subtle-box p-3" style="border-left: 3px solid var(--neg-bar);">
+                <div class="text-[10px] font-semibold uppercase text-neg">Maior Saldo Negativo</div>
+                <div class="text-base font-bold text-neg mt-0.5">${formatarHoras(lider.saldoMinutos, true)}</div>
+                <div class="text-[11px] mt-0.5" style="color: var(--text-secondary);">${formatarCompensacao(lider.saldoMinutos)}</div>
+              </div>
+              <div class="subtle-box p-3">
+                <div class="text-[10px] font-semibold uppercase" style="color: var(--text-muted);">Colaboradores Negativos</div>
+                <div class="text-lg font-bold mt-0.5">${negativos.length}</div>
+              </div>
+              <div class="subtle-box p-3">
+                <div class="text-[10px] font-semibold uppercase" style="color: var(--text-muted);">Soma Total Negativa</div>
+                <div class="text-base font-bold text-neg mt-0.5">${formatarHoras(totalMinNeg, true)}</div>
+              </div>
+            </div>
+
+            <div class="overflow-x-auto surface">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="text-[10px] font-semibold uppercase tracking-wider" style="background-color: var(--bg-subtle); border-bottom: 1px solid var(--border-color); color: var(--text-secondary);">
+                    <th class="py-2 px-3">#</th>
+                    <th class="py-2 px-3">Colaborador</th>
+                    <th class="py-2 px-3">Gestor</th>
+                    <th class="py-2 px-3 text-right">Saldo BH</th>
+                    <th class="py-2 px-3 text-right">Compensação</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${negativos.map((c, idx) => `
+                    <tr class="row-hover" style="border-bottom: 1px solid var(--border-color);">
+                      <td class="py-2 px-3 font-semibold" style="color: var(--text-muted);">${idx + 1}</td>
+                      <td class="py-2 px-3 font-semibold">${escapeHtml(c.nome)}</td>
+                      <td class="py-2 px-3" style="color: var(--text-secondary);">${escapeHtml(c.gestor)}</td>
+                      <td class="py-2 px-3 text-right font-semibold text-neg">${formatarHoras(c.saldoMinutos, true)}</td>
+                      <td class="py-2 px-3 text-right"><span class="inline-block px-2 py-0.5 rounded badge-neg font-semibold">${formatarCompensacao(c.saldoMinutos)}</span></td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          `;
+        }
+      } else if (tipo === 'em-dia') {
+        badgeEl.textContent = 'FAIXA DE TOLERÂNCIA';
+        const emDiaLista = comSaldo
+          .filter(d => d.saldoMinutos >= -30 && d.saldoMinutos <= 30)
+          .sort((a, b) => Math.abs(a.saldoMinutos) - Math.abs(b.saldoMinutos));
+        const pctEmDia = dados.length > 0 ? ((emDiaLista.length / dados.length) * 100).toFixed(1).replace('.', ',') : '0,0';
+
+        tituloEl.textContent = `Colaboradores Em Dia (${emDiaLista.length})`;
+        subtituloEl.textContent = 'Colaboradores com saldo acumulado entre −00:30 e +00:30 minutos.';
+
+        corpoEl.innerHTML = `
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div class="subtle-box p-3">
+              <div class="text-[10px] font-semibold uppercase" style="color: var(--text-muted);">Total Em Dia</div>
+              <div class="text-lg font-bold mt-0.5">${emDiaLista.length}</div>
+            </div>
+            <div class="subtle-box p-3">
+              <div class="text-[10px] font-semibold uppercase" style="color: var(--text-muted);">% da Seleção</div>
+              <div class="text-lg font-bold mt-0.5">${pctEmDia}%</div>
+            </div>
+            <div class="subtle-box p-3">
+              <div class="text-[10px] font-semibold uppercase" style="color: var(--text-muted);">Regra Aplicada</div>
+              <div class="text-xs font-semibold mt-1.5">-00:30 min a +00:30 min</div>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto surface">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="text-[10px] font-semibold uppercase tracking-wider" style="background-color: var(--bg-subtle); border-bottom: 1px solid var(--border-color); color: var(--text-secondary);">
+                  <th class="py-2 px-3">#</th>
+                  <th class="py-2 px-3">Colaborador</th>
+                  <th class="py-2 px-3">Gestor</th>
+                  ${dados.some(d => d.posto) ? '<th class="py-2 px-3">Posto</th>' : ''}
+                  <th class="py-2 px-3 text-right">Saldo BH</th>
+                  <th class="py-2 px-3 text-right">Situação</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${emDiaLista.length ? emDiaLista.map((c, idx) => {
+                  const cor = c.saldoMinutos > 0 ? 'text-pos font-semibold' : (c.saldoMinutos < 0 ? 'text-neg font-semibold' : 'font-semibold');
+                  const statusTxt = c.saldoMinutos === 0 ? 'Zerado' : (c.saldoMinutos > 0 ? 'Crédito leve' : 'Débito leve');
+                  return `
+                    <tr class="row-hover" style="border-bottom: 1px solid var(--border-color);">
+                      <td class="py-2 px-3" style="color: var(--text-muted);">${idx + 1}</td>
+                      <td class="py-2 px-3 font-medium">${escapeHtml(c.nome)}</td>
+                      <td class="py-2 px-3" style="color: var(--text-secondary);">${escapeHtml(c.gestor)}</td>
+                      ${dados.some(d => d.posto) ? `<td class="py-2 px-3" style="color: var(--text-secondary);">${escapeHtml(resumirNomePosto(c.posto) || '-')}</td>` : ''}
+                      <td class="py-2 px-3 text-right ${cor}">${formatarHoras(c.saldoMinutos, true)}</td>
+                      <td class="py-2 px-3 text-right"><span class="inline-block px-2 py-0.5 rounded subtle-box text-[11px]">${statusTxt}</span></td>
+                    </tr>
+                  `;
+                }).join('') : `<tr><td colspan="6" class="py-6 text-center" style="color: var(--text-muted);">Nenhum colaborador na faixa de tolerância (-00:30 a +00:30) nesta seleção.</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function fecharModalKpi() {
+      const modal = document.getElementById('modal-kpi');
+      if (!modal) return;
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    // =========================================================================
+    // 6. GRÁFICOS, GESTORES E TABELA ANALÍTICA
+    // =========================================================================
+    function renderizarRosca(dados) {
+      const comSaldo = dados.filter(d => d.saldoMinutos !== null && !Number.isNaN(d.saldoMinutos));
+      const qtdPos = comSaldo.filter(d => d.saldoMinutos > 30).length;
+      const qtdEmDia = comSaldo.filter(d => d.saldoMinutos >= -30 && d.saldoMinutos <= 30).length;
+      const qtdNeg = comSaldo.filter(d => d.saldoMinutos < -30).length;
+      const total = qtdPos + qtdEmDia + qtdNeg;
+
+      const pctPos = total > 0 ? (qtdPos / total) * 100 : 0;
+      const pctDia = total > 0 ? (qtdEmDia / total) * 100 : 0;
+      const pctNeg = total > 0 ? (qtdNeg / total) * 100 : 0;
+
+      const temDados = total > 0;
+      const cores = temDados
+        ? (isDarkTheme ? ['#22C55E', '#3B82F6', '#F97316'] : ['#16A34A', '#2563EB', '#EA580C'])
+        : (isDarkTheme ? ['#27272A'] : ['#E4E4E7']);
+      const borda = isDarkTheme ? '#111113' : '#FFFFFF';
+      const valoresChart = temDados ? [qtdPos, qtdEmDia, qtdNeg] : [1];
+
+      const ctx = document.getElementById('chart-rosca').getContext('2d');
+      if (roscaChart) {
+        roscaChart.data.labels = temDados ? ['Horas Positivas', 'Em Dia (-00:30 a +00:30)', 'Horas Negativas'] : ['Aguardando Excel'];
+        roscaChart.data.datasets[0].data = valoresChart;
+        roscaChart.data.datasets[0].backgroundColor = cores;
+        roscaChart.data.datasets[0].borderColor = borda;
+        roscaChart.options.plugins.tooltip.enabled = temDados;
+        roscaChart.update();
+      } else {
+        roscaChart = new Chart(ctx, {
+          type: 'doughnut',
+          data: {
+            labels: ['Aguardando Excel'],
+            datasets: [{
+              data: [1],
+              backgroundColor: cores,
+              borderColor: borda,
+              borderWidth: 2,
+              hoverOffset: 3
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: true,
+            cutout: '72%',
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                enabled: false,
+                callbacks: {
+                  label: (c) => {
+                    const v = c.raw || 0;
+                    const t = (c.dataset.data || []).reduce((acc, item) => acc + (item || 0), 0);
+                    const p = t > 0 ? ((v / t) * 100).toFixed(1).replace('.', ',') : '0,0';
+                    const suf = v === 1 ? 'Pessoa' : 'Pessoas';
+                    return ` ${c.label}: ${v} ${suf} (${p}%)`;
+                  }
+                }
+              }
+            }
+          }
+        });
+      }
+
+      document.getElementById('rosca-centro-total').textContent = total;
+      document.getElementById('rosca-centro-label').textContent = total === 1 ? 'Pessoa' : 'Pessoas';
+
+      document.getElementById('leg-pos-qtd').textContent = qtdPos;
+      document.getElementById('leg-pos-pct').textContent = `(${formatarPct(pctPos)})`;
+
+      document.getElementById('leg-dia-qtd').textContent = qtdEmDia;
+      document.getElementById('leg-dia-pct').textContent = `(${formatarPct(pctDia)})`;
+
+      document.getElementById('leg-neg-qtd').textContent = qtdNeg;
+      document.getElementById('leg-neg-pct').textContent = `(${formatarPct(pctNeg)})`;
+    }
+
+    function renderizarRanking(dados) {
+      const container = document.getElementById('ranking-lista');
+      if (!registros.length) {
+        container.innerHTML = `<div class="py-10 text-center text-xs" style="color: var(--text-muted);">Aguardando inclusão de arquivo Excel para exibir o ranking.</div>`;
+        return;
+      }
+
+      const isPos = state.rankingCat === 'positivo';
+      const comSaldo = dados.filter(d => d.saldoMinutos !== null && !Number.isNaN(d.saldoMinutos));
+      const top10 = comSaldo
+        .filter(d => isPos ? d.saldoMinutos > 0 : d.saldoMinutos < 0)
+        .sort((a, b) => isPos ? (b.saldoMinutos - a.saldoMinutos) : (a.saldoMinutos - b.saldoMinutos))
+        .slice(0, 10);
+
+      if (!top10.length) {
+        container.innerHTML = `<div class="py-10 text-center text-xs" style="color: var(--text-muted);">Nenhum colaborador nesta categoria.</div>`;
+        return;
+      }
+
+      const maxAbs = Math.max(...top10.map(d => Math.abs(d.saldoMinutos)), 1);
+
+      container.innerHTML = top10.map((item, idx) => {
+        const pct = calcularLarguraBarra(Math.abs(item.saldoMinutos), maxAbs);
+        const corTexto = isPos ? 'text-pos' : 'text-neg';
+        const corBarra = isPos ? 'bg-pos-bar' : 'bg-neg-bar';
+        const horasFmt = formatarHoras(item.saldoMinutos, true);
+
+        return `
+          <div class="grid grid-cols-12 items-center gap-3 text-xs" title="${escapeHtml(item.nome)}: ${horasFmt}">
+            <div class="col-span-5 sm:col-span-4 flex items-center gap-2 min-w-0">
+              <span class="w-5 text-right font-semibold shrink-0" style="color: var(--text-muted);">${idx + 1}.</span>
+              <span class="font-semibold truncate">${escapeHtml(item.nome)}</span>
+            </div>
+            <div class="col-span-4 sm:col-span-6 h-2.5 rounded-full overflow-hidden" style="background-color: var(--bg-subtle);">
+              <div class="h-full rounded-full ${corBarra} min-w-[3px] transition-all duration-200" style="width: ${pct}%;"></div>
+            </div>
+            <div class="col-span-3 sm:col-span-2 text-right font-semibold ${corTexto}">
+              ${horasFmt}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderizarGestores(dados) {
+      const container = document.getElementById('gestores-lista');
+      if (!registros.length) {
+        container.innerHTML = `<div class="py-8 text-center text-xs" style="color: var(--text-muted);">Aguardando inclusão de arquivo Excel para exibir a visão por gestor.</div>`;
+        return;
+      }
+
+      const comSaldo = dados.filter(d => d.saldoMinutos !== null && !Number.isNaN(d.saldoMinutos));
+
+      if (!comSaldo.length) {
+        container.innerHTML = `<div class="py-8 text-center text-xs" style="color: var(--text-muted);">Nenhum dado encontrado para os filtros aplicados.</div>`;
+        return;
+      }
+
+      const grupos = {};
+      comSaldo.forEach(d => {
+        if (!grupos[d.gestor]) grupos[d.gestor] = [];
+        grupos[d.gestor].push(d);
+      });
+
+      const gestores = Object.keys(grupos).sort((a, b) => a.localeCompare(b));
+      const maxGlobal = Math.max(...comSaldo.map(d => Math.abs(d.saldoMinutos)), 1);
+
+      container.innerHTML = gestores.map(gestor => {
+        const equipe = grupos[gestor].sort((a, b) => b.saldoMinutos - a.saldoMinutos);
+        const pos = equipe.filter(c => c.saldoMinutos > 0);
+        const neg = equipe.filter(c => c.saldoMinutos < 0);
+
+        const somaPos = pos.reduce((acc, c) => acc + c.saldoMinutos, 0);
+        const somaNeg = neg.reduce((acc, c) => acc + Math.abs(c.saldoMinutos), 0);
+        const aberto = !!state.expandidos[gestor];
+
+        const linhas = equipe.map(c => {
+          const isPos = c.saldoMinutos > 0;
+          const isNeg = c.saldoMinutos < 0;
+          const pct = calcularLarguraBarra(Math.abs(c.saldoMinutos), maxGlobal);
+          const corVal = isPos ? 'text-pos' : (isNeg ? 'text-neg' : '');
+          const horasFmt = formatarHoras(c.saldoMinutos, true);
+
+          return `
+            <div class="grid grid-cols-1 md:grid-cols-12 items-center gap-2 md:gap-3 py-2 px-3 row-hover rounded text-xs" title="${escapeHtml(c.nome)}: ${horasFmt}">
+              <div class="md:col-span-3 flex items-center justify-between md:justify-start gap-2 min-w-0">
+                <span class="font-semibold truncate">${escapeHtml(c.nome)}</span>
+              </div>
+
+              <!-- Barra Divergente Centralizada com Escala Estritamente Crescente -->
+              <div class="md:col-span-4 flex items-center w-full h-4">
+                <div class="w-1/2 h-3 flex justify-end overflow-hidden rounded-l-sm" style="background-color: var(--bg-subtle);">
+                  ${isNeg ? `<div class="h-full bg-neg-bar rounded-l-sm min-w-[3px] transition-all duration-200" style="width: ${pct}%;"></div>` : ''}
+                </div>
+                <div class="w-[1.5px] h-4 shrink-0" style="background-color: var(--axis-line);"></div>
+                <div class="w-1/2 h-3 flex justify-start overflow-hidden rounded-r-sm" style="background-color: var(--bg-subtle);">
+                  ${isPos ? `<div class="h-full bg-pos-bar rounded-r-sm min-w-[3px] transition-all duration-200" style="width: ${pct}%;"></div>` : ''}
+                </div>
+              </div>
+
+              <!-- Coluna HORAS -->
+              <div class="md:col-span-2 flex items-center justify-between md:justify-end">
+                <span class="md:hidden" style="color: var(--text-muted);">Horas:</span>
+                <span class="font-semibold ${corVal}">${horasFmt}</span>
+              </div>
+
+              <!-- Coluna COMPENSAR -->
+              <div class="md:col-span-3 flex items-center justify-between md:justify-end">
+                <span class="md:hidden" style="color: var(--text-muted);">Compensar:</span>
+                <span class="font-medium ${corVal}">${formatarCompensacao(c.saldoMinutos)}</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <div class="subtle-box overflow-hidden" style="background-color: var(--bg-surface);">
+            <button type="button" data-gestor="${escapeHtml(gestor)}" class="w-full px-4 py-3 flex flex-col md:flex-row md:items-center md:justify-between gap-2 text-left row-hover transition">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-bold inline-block transition-transform duration-150 ${aberto ? 'rotate-0' : '-rotate-90'}" style="color: var(--text-secondary);">▾</span>
+                <span class="text-sm font-bold tracking-tight">${escapeHtml(gestor)}</span>
+                <span class="text-xs" style="color: var(--text-muted);">(${equipe.length})</span>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-3 text-xs">
+                <span class="inline-flex items-center gap-1.5 font-medium">
+                  <span class="w-2 h-2 rounded-full bg-pos-bar"></span>
+                  <span style="color: var(--text-secondary);">H. POSITIVAS:</span>
+                  <strong class="text-pos">${formatarHoras(somaPos, false)} (${pos.length})</strong>
+                </span>
+                <span style="color: var(--border-strong);">•</span>
+                <span class="inline-flex items-center gap-1.5 font-medium">
+                  <span class="w-2 h-2 rounded-full bg-neg-bar"></span>
+                  <span style="color: var(--text-secondary);">H. NEGATIVAS:</span>
+                  <strong class="text-neg">${formatarHoras(somaNeg, false)} (${neg.length})</strong>
+                </span>
+              </div>
+            </button>
+
+            <div class="${aberto ? 'block' : 'hidden'} px-3 py-2.5" style="border-top: 1px solid var(--border-color);">
+              <div class="hidden md:grid md:grid-cols-12 gap-3 px-3 pb-1.5 mb-1 text-[10px] font-semibold uppercase tracking-wider" style="border-bottom: 1px solid var(--border-color); color: var(--text-muted);">
+                <div class="col-span-3">Colaborador</div>
+                <div class="col-span-4 text-center">Negativo | Positivo</div>
+                <div class="col-span-2 text-right">Horas</div>
+                <div class="col-span-3 text-right">Compensar</div>
+              </div>
+              <div class="divide-y" style="border-color: var(--border-color);">
+                ${linhas}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      container.querySelectorAll('[data-gestor]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const g = btn.getAttribute('data-gestor');
+          state.expandidos[g] = !state.expandidos[g];
+          renderizarGestores(consolidarColaboradores(filtrarRegistros()));
+        });
+      });
+    }
+
+    function renderizarTabela(dados) {
+      const tbody = document.getElementById('tabela-tbody');
+      document.getElementById('tabela-qtd').textContent = `${dados.length} ${dados.length === 1 ? 'colaborador' : 'colaboradores'}`;
+
+      if (!registros.length) {
+        tbody.innerHTML = `<tr><td colspan="6" class="py-10 px-4 text-center align-middle text-xs" style="color: var(--text-muted);">Nenhum arquivo Excel anexado. Inclua a planilha no canto superior direito para carregar o relatório.</td></tr>`;
+        return;
+      }
+
+      if (!dados.length) {
+        tbody.innerHTML = `<tr><td colspan="6" class="py-8 px-4 text-center align-middle text-xs" style="color: var(--text-muted);">Nenhum colaborador encontrado para os filtros aplicados.</td></tr>`;
+        return;
+      }
+
+      const ordenados = [...dados].sort((a, b) => {
+        const va = a[state.sortCol];
+        const vb = b[state.sortCol];
+        if (state.sortCol === 'saldoMinutos') {
+          const na = va === null ? (state.sortAsc ? Infinity : -Infinity) : va;
+          const nb = vb === null ? (state.sortAsc ? Infinity : -Infinity) : vb;
+          return state.sortAsc ? na - nb : nb - na;
+        }
+        if (state.sortCol === 'codigo') {
+          return state.sortAsc
+            ? String(va ?? '').localeCompare(String(vb ?? ''), undefined, { numeric: true })
+            : String(vb ?? '').localeCompare(String(va ?? ''), undefined, { numeric: true });
+        }
+        return state.sortAsc
+          ? String(va ?? '').localeCompare(String(vb ?? ''))
+          : String(vb ?? '').localeCompare(String(va ?? ''));
+      });
+
+      tbody.innerHTML = ordenados.map(item => {
+        const temSaldo = item.saldoMinutos !== null && !Number.isNaN(item.saldoMinutos);
+        const isPos = temSaldo && item.saldoMinutos > 0;
+        const isNeg = temSaldo && item.saldoMinutos < 0;
+
+        const corSaldo = isPos ? 'text-pos font-semibold' : (isNeg ? 'text-neg font-semibold' : 'font-medium');
+        const corComp = isPos ? 'badge-pos font-semibold' : (isNeg ? 'badge-neg font-semibold' : 'font-medium');
+        const saldoExibicao = temSaldo ? formatarHoras(item.saldoMinutos, true) : '-';
+        const compExibicao = temSaldo ? formatarCompensacao(item.saldoMinutos) : (item.compensacaoTexto || '-');
+        const postoResumido = item.posto ? resumirNomePosto(item.posto) : '-';
+
+        return `
+          <tr class="row-hover transition" style="border-bottom: 1px solid var(--border-color);">
+            <td class="py-2.5 px-2 text-center align-middle break-words" style="color: var(--text-secondary);">${escapeHtml(item.codigo || '-')}</td>
+            <td class="py-2.5 px-2 text-center align-middle font-semibold break-words leading-snug">${escapeHtml(item.nome)}</td>
+            <td class="py-2.5 px-2 text-center align-middle break-words leading-snug" style="color: var(--text-secondary);">${escapeHtml(item.gestor)}</td>
+            <td class="py-2.5 px-2 text-center align-middle break-words leading-snug" style="color: var(--text-secondary);" title="${escapeHtml(item.posto || '')}">${escapeHtml(postoResumido)}</td>
+            <td class="py-2.5 px-2 text-center align-middle ${corSaldo}">${escapeHtml(saldoExibicao)}</td>
+            <td class="py-2.5 px-2 text-center align-middle">
+              <span class="inline-flex items-center justify-center px-2 py-0.5 rounded text-[11px] leading-tight ${corComp}">${escapeHtml(compExibicao)}</span>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 7. EXPORTAÇÃO VISUAL DO RELATÓRIO ANALÍTICO EM PDF
+    // =========================================================================
+    async function exportarRelatorioPDF() {
+      const dados = consolidarColaboradores(filtrarRegistros());
+      if (!dados.length) return;
+
+      const btnPdf = document.getElementById('btn-exportar-pdf');
+      const labelPdf = document.getElementById('label-exportar-pdf');
+      const textoOriginal = labelPdf.textContent;
+
+      if (!window.html2canvas || !window.jspdf) {
+        window.print();
+        return;
+      }
+
+      btnPdf.disabled = true;
+      labelPdf.textContent = 'Gerando PDF...';
+
+      let sandbox = null;
+
+      try {
+        const secaoOriginal = document.getElementById('secao-relatorio-analitico');
+        const larguraRender = 1180;
+
+        sandbox = document.createElement('div');
+        sandbox.style.position = 'fixed';
+        sandbox.style.left = '-10000px';
+        sandbox.style.top = '0';
+        sandbox.style.width = `${larguraRender}px`;
+        sandbox.style.zIndex = '-1';
+        sandbox.style.pointerEvents = 'none';
+
+        const clone = secaoOriginal.cloneNode(true);
+        clone.style.width = '100%';
+        clone.style.margin = '0';
+        clone.style.boxShadow = 'none';
+
+        const acoesClone = clone.querySelector('#acoes-relatorio');
+        if (acoesClone) {
+          const agora = new Date();
+          const dataFmt = `${agora.toLocaleDateString('pt-BR')} às ${agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
+          const infoBox = document.createElement('div');
+          infoBox.className = 'text-right text-[11px] leading-snug';
+          infoBox.style.color = 'var(--text-secondary)';
+          infoBox.innerHTML = `
+            <div class="font-semibold">Emitido em ${escapeHtml(dataFmt)}</div>
+            <div style="color: var(--text-muted);">${escapeHtml(descreverFiltrosAtivos())}</div>
+          `;
+          acoesClone.replaceWith(infoBox);
+        }
+
+        const wrapperClone = clone.querySelector('#relatorio-table-wrapper');
+        if (wrapperClone) {
+          wrapperClone.style.maxHeight = 'none';
+          wrapperClone.style.overflow = 'visible';
+        }
+
+        const theadClone = clone.querySelector('thead');
+        if (theadClone) {
+          theadClone.style.position = 'static';
+        }
+
+        sandbox.appendChild(clone);
+        document.body.appendChild(sandbox);
+
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+        const bgCanvas = isDarkTheme ? '#111113' : '#FFFFFF';
+        const scale = 2;
+
+        const cloneRect = clone.getBoundingClientRect();
+        const theadRect = theadClone ? theadClone.getBoundingClientRect() : null;
+        const theadStartPx = theadRect ? Math.max(0, (theadRect.top - cloneRect.top) * scale) : 0;
+        const theadEndPx = theadRect ? Math.max(0, (theadRect.bottom - cloneRect.top) * scale) : 0;
+        const theadHeightPx = Math.max(0, theadEndPx - theadStartPx);
+
+        const rowBottomsPx = Array.from(clone.querySelectorAll('tbody tr')).map(tr => {
+          const r = tr.getBoundingClientRect();
+          return Math.round((r.bottom - cloneRect.top) * scale);
+        });
+
+        const canvas = await window.html2canvas(clone, {
+          scale,
+          useCORS: true,
+          logging: false,
+          backgroundColor: bgCanvas,
+          width: larguraRender,
+          windowWidth: larguraRender
+        });
+
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF({
+          orientation: 'landscape',
+          unit: 'mm',
+          format: 'a4'
+        });
+
+        const marginMm = 10;
+        const pageWidthMm = pdf.internal.pageSize.getWidth();
+        const pageHeightMm = pdf.internal.pageSize.getHeight();
+        const printableWidthMm = pageWidthMm - marginMm * 2;
+        const printableHeightMm = pageHeightMm - marginMm * 2;
+
+        const pxPerMm = canvas.width / printableWidthMm;
+        const maxSliceHeightPx = Math.floor(printableHeightMm * pxPerMm);
+
+        let currentY = 0;
+        let pageIndex = 0;
+
+        while (currentY < canvas.height) {
+          if (pageIndex > 0) {
+            pdf.addPage('a4', 'landscape');
+          }
+
+          const isContinuation = pageIndex > 0 && theadHeightPx > 0;
+          const availableBodyPx = isContinuation
+            ? Math.max(120, maxSliceHeightPx - theadHeightPx)
+            : maxSliceHeightPx;
+
+          const targetEndPx = Math.min(canvas.height, currentY + availableBodyPx);
+          let sliceEndPx = targetEndPx;
+
+          if (targetEndPx < canvas.height && rowBottomsPx.length) {
+            const validBreaks = rowBottomsPx.filter(b => b > currentY + 40 && b <= targetEndPx);
+            if (validBreaks.length) {
+              sliceEndPx = validBreaks[validBreaks.length - 1];
+            }
+          }
+
+          const bodySliceHeightPx = Math.max(1, sliceEndPx - currentY);
+          const totalPageCanvasHeight = (isContinuation ? theadHeightPx : 0) + bodySliceHeightPx;
+
+          const pageCanvas = document.createElement('canvas');
+          pageCanvas.width = canvas.width;
+          pageCanvas.height = totalPageCanvasHeight;
+          const pCtx = pageCanvas.getContext('2d');
+          pCtx.fillStyle = bgCanvas;
+          pCtx.fillRect(0, 0, pageCanvas.width, pageCanvas.height);
+
+          let destY = 0;
+          if (isContinuation) {
+            pCtx.drawImage(
+              canvas,
+              0, theadStartPx, canvas.width, theadHeightPx,
+              0, 0, canvas.width, theadHeightPx
+            );
+            destY = theadHeightPx;
+          }
+
+          pCtx.drawImage(
+            canvas,
+            0, currentY, canvas.width, bodySliceHeightPx,
+            0, destY, canvas.width, bodySliceHeightPx
+          );
+
+          const imgData = pageCanvas.toDataURL('image/png');
+          const imgHeightMm = totalPageCanvasHeight / pxPerMm;
+
+          pdf.addImage(imgData, 'PNG', marginMm, marginMm, printableWidthMm, imgHeightMm);
+
+          currentY = sliceEndPx;
+          pageIndex++;
+        }
+
+        pdf.save('relatorio_banco_horas.pdf');
+        mostrarToast('Relatório PDF exportado.');
+      } catch (err) {
+        console.error('Erro ao gerar PDF:', err);
+        mostrarToast('Não foi possível gerar o PDF diretamente. Abrindo impressão...', 'erro');
+        window.print();
+      } finally {
+        if (sandbox && sandbox.parentNode) {
+          sandbox.parentNode.removeChild(sandbox);
+        }
+        btnPdf.disabled = registros.length === 0;
+        labelPdf.textContent = textoOriginal;
+      }
+    }
+
+    // =========================================================================
+    // 8. EVENTOS E LIMPEZA DE CACHE AO RECARREGAR
+    // =========================================================================
+    function initEventos() {
+      document.getElementById('btn-tema').addEventListener('click', () => {
+        aplicarTema(!isDarkTheme);
+      });
+
+      document.getElementById('btn-atalho-anexar').addEventListener('click', () => {
+        document.getElementById('input-excel').click();
+      });
+
+      document.getElementById('btn-remover-excel').addEventListener('click', () => {
+        resetarSessaoCompleta();
+        mostrarToast('Planilha Excel removida e painel zerado.');
+      });
+
+      // Clique nos 5 Cards KPI
+      document.querySelectorAll('.kpi-card[data-kpi]').forEach(card => {
+        card.addEventListener('click', () => {
+          abrirModalKpi(card.getAttribute('data-kpi'));
+        });
+      });
+
+      // Fechamento do Modal KPI
+      document.getElementById('btn-fechar-modal-top').addEventListener('click', fecharModalKpi);
+      document.getElementById('btn-fechar-modal-bottom').addEventListener('click', fecharModalKpi);
+      document.getElementById('modal-kpi').addEventListener('click', e => {
+        if (e.target.id === 'modal-kpi') fecharModalKpi();
+      });
+
+      // Dropdowns de Filtro com Pesquisa Interna + Botão Limpar Segmentação
+      ['gestor', 'posto', 'colaborador', 'codigo'].forEach(campo => {
+        const trigger = document.getElementById(`trigger-${campo}`);
+        const dropdown = document.getElementById(`dropdown-${campo}`);
+        const searchInput = document.querySelector(`[data-filter-search="${campo}"]`);
+        const clearBtn = document.querySelector(`[data-clear-filter="${campo}"]`);
+
+        trigger.addEventListener('click', e => {
+          e.stopPropagation();
+          if (trigger.disabled) return;
+          const estavaAberto = !dropdown.classList.contains('hidden');
+          fecharTodosDropdowns();
+          if (!estavaAberto) {
+            searchInput.value = '';
+            renderizarOpcoesFiltro(campo, '');
+            dropdown.classList.remove('hidden');
+            trigger.classList.add('is-open');
+            trigger.setAttribute('aria-expanded', 'true');
+            setTimeout(() => searchInput.focus(), 10);
+          }
+        });
+
+        dropdown.addEventListener('click', e => e.stopPropagation());
+
+        searchInput.addEventListener('input', e => {
+          renderizarOpcoesFiltro(campo, e.target.value);
+        });
+
+        searchInput.addEventListener('keydown', e => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            const primeiroBtn = dropdown.querySelector('[data-opt-value]');
+            if (primeiroBtn) primeiroBtn.click();
+          } else if (e.key === 'Escape') {
+            fecharTodosDropdowns();
+            trigger.focus();
+          }
+        });
+
+        clearBtn.addEventListener('click', () => {
+          if (clearBtn.disabled) return;
+          state[campo] = '';
+          searchInput.value = '';
+          renderizarOpcoesFiltro(campo, '');
+          atualizarRotulosFiltros();
+          fecharTodosDropdowns();
+          renderizarTudo();
+        });
+      });
+
+      document.addEventListener('click', () => {
+        fecharTodosDropdowns();
+      });
+
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') {
+          fecharTodosDropdowns();
+          fecharModalKpi();
+        }
+      });
+
+      document.getElementById('btn-limpar-filtros').addEventListener('click', () => {
+        state.gestor = '';
+        state.posto = '';
+        state.colaborador = '';
+        state.codigo = '';
+        fecharTodosDropdowns();
+        atualizarRotulosFiltros();
+        renderizarTudo();
+      });
+
+      // Ranking bolinhas
+      document.querySelectorAll('input[name="ranking-cat"]').forEach(r => {
+        r.addEventListener('change', e => {
+          state.rankingCat = e.target.value;
+          renderizarRanking(consolidarColaboradores(filtrarRegistros()));
+        });
+      });
+
+      // Ordenação tabela
+      document.querySelectorAll('th[data-col]').forEach(th => {
+        th.addEventListener('click', () => {
+          if (!registros.length) return;
+          const col = th.getAttribute('data-col');
+          if (state.sortCol === col) {
+            state.sortAsc = !state.sortAsc;
+          } else {
+            state.sortCol = col;
+            state.sortAsc = col !== 'saldoMinutos';
+          }
+          renderizarTabela(consolidarColaboradores(filtrarRegistros()));
+        });
+      });
+
+      // Upload Excel (Clique + Drag & Drop)
+      const inputExcel = document.getElementById('input-excel');
+      const dropzone = document.getElementById('excel-dropzone');
+
+      inputExcel.addEventListener('change', e => {
+        if (e.target.files[0]) importarExcel(e.target.files[0]);
+        e.target.value = '';
+      });
+
+      ['dragenter', 'dragover'].forEach(ev => {
+        dropzone.addEventListener(ev, e => {
+          e.preventDefault();
+          dropzone.classList.add('drag-over');
+        });
+      });
+
+      ['dragleave', 'drop'].forEach(ev => {
+        dropzone.addEventListener(ev, e => {
+          e.preventDefault();
+          dropzone.classList.remove('drag-over');
+        });
+      });
+
+      dropzone.addEventListener('drop', e => {
+        const f = e.dataTransfer?.files?.[0];
+        if (f) importarExcel(f);
+      });
+
+      // Exportar CSV com as 6 colunas originais do Relatório Analítico
+      document.getElementById('btn-exportar-csv').addEventListener('click', () => {
+        const dados = consolidarColaboradores(filtrarRegistros());
+        if (!dados.length) return;
+        const header = [
+          'COD. COLABORADOR',
+          'COLABORADOR',
+          'GESTOR',
+          'POSTO DE SERVICO',
+          'SALDO BANCO DE HORAS',
+          'COMPENSACAO'
+        ];
+        const lines = dados.map(d => {
+          const temSaldo = d.saldoMinutos !== null && !Number.isNaN(d.saldoMinutos);
+          const saldoFmt = temSaldo ? formatarHoras(d.saldoMinutos, true) : '';
+          const compFmt = temSaldo ? formatarCompensacao(d.saldoMinutos) : (d.compensacaoTexto || '');
+          return [
+            d.codigo,
+            d.nome,
+            d.gestor,
+            d.posto,
+            saldoFmt,
+            compFmt
+          ].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';');
+        });
+
+        const blob = new Blob(['\uFEFF' + [header.join(';'), ...lines].join('\n')], { type: 'text/csv;charset=utf-8;' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'relatorio_banco_horas.csv';
+        a.click();
+        URL.revokeObjectURL(a.href);
+        mostrarToast('Relatório CSV exportado.');
+      });
+
+      // Exportar PDF (Visual do Relatório Analítico)
+      document.getElementById('btn-exportar-pdf').addEventListener('click', exportarRelatorioPDF);
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      aplicarTema(false);
+      initEventos();
+      resetarSessaoCompleta();
+    });
+
+    window.addEventListener('pageshow', () => {
+      resetarSessaoCompleta();
+    });
+  </script>
+</body>
+</html>
